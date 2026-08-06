@@ -23,6 +23,7 @@ import {
 import { type FormEvent, useEffect, useState } from "react";
 
 import { DailyPlanner } from "./daily-planner";
+import { PracticeAssessment } from "./practice-assessment";
 
 const subjects = [
   { code: "MATH", name: "Toán" },
@@ -467,7 +468,10 @@ export function StudentProfileForm() {
       ) : null}
 
       {profile && user ? (
-        <DailyPlanner key={profile.updated_at} user={user} profile={profile} />
+        <>
+          <DailyPlanner key={profile.updated_at} user={user} profile={profile} />
+          <PracticeAssessment user={user} />
+        </>
       ) : null}
 
       {profileState === "error" && message ? (

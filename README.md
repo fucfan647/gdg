@@ -49,6 +49,9 @@ Google trong Firebase Authentication > Sign-in method.
 - Cập nhật một phần hồ sơ: `PATCH http://localhost:3001/v1/students/me`
 - Tạo phiên bản kế hoạch ngày: `POST http://localhost:3001/v1/plans/daily`
 - Lấy kế hoạch hiện hành: `GET http://localhost:3001/v1/plans/daily?date=YYYY-MM-DD`
+- Tạo bài đánh giá từ câu hỏi đã duyệt: `POST http://localhost:3001/v1/assessments/practice`
+- Nộp bài và mở lời giải:
+  `POST http://localhost:3001/v1/assessments/:assessment_id/submissions`
 
 Hồ sơ onboarding chỉ lưu dữ liệu học tập và Firebase UID, không lưu tên hoặc
 email. Firebase Authentication quản lý danh tính; API xác minh ID token trước khi
@@ -65,6 +68,14 @@ khung giờ rảnh và khung giờ ngủ. Kế hoạch có version; tạo lại 
 sử và đưa phiên bản mới thành bản hiện hành. Planner chưa dùng Gemini, mastery,
 wellness hoặc topic taxonomy chưa được kiểm duyệt.
 
+Assessment v1 dùng canonical question model có revision và hỗ trợ đủ năm dạng câu
+trong blueprint. API chỉ phát revision `APPROVED`, giữ private solution ở bảng
+riêng và chỉ mở solution/rubric sau khi nộp. MCQ, Đúng/Sai và trả lời ngắn được
+chấm rule-first; tự luận và đọc hiểu chờ reviewer. Selection hiện là baseline lọc
+theo môn/dạng/độ khó và số lần đã làm, chưa phải adaptive RAG hay mastery. Kho
+production không có câu seed; khi chưa ingest nội dung đã duyệt, API trả
+`NO_VERIFIED_QUESTION` thay vì tạo câu hoặc nguồn giả.
+
 ## Kiểm tra chất lượng
 
 ```bash
@@ -74,12 +85,15 @@ pnpm test
 pnpm build
 ```
 
-Khi PostgreSQL, Firebase Auth Emulator và API đang chạy, kiểm tra xuyên suốt vòng
-đời hồ sơ bằng:
+Trong môi trường Docker cô lập có PostgreSQL, Firebase Auth Emulator và API, kiểm
+tra xuyên suốt vòng đời hồ sơ, planner và assessment bằng:
 
 ```bash
 pnpm --filter @smart-education/api smoke:foundation
 ```
+
+Smoke script chèn các câu hỏi `INTERNAL_AUTHORED` tạm để kiểm tra đủ năm dạng câu.
+Không chạy script này với database production.
 
 ## Cấu trúc
 
