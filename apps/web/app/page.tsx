@@ -3,6 +3,8 @@
 import { HealthResponseSchema } from "@smart-education/contracts";
 import { useEffect, useState } from "react";
 
+import { OnboardingForm } from "./onboarding-form";
+
 type ApiState = "checking" | "online" | "offline";
 
 export default function Home() {
@@ -25,7 +27,7 @@ export default function Home() {
 
   return (
     <main>
-      <section className="hero" aria-labelledby="page-title">
+      <section className="intro" aria-labelledby="page-title">
         <p className="eyebrow">AI • ADAPTIVE LEARNING • WELLNESS</p>
         <h1 id="page-title">Smart Education Agent</h1>
         <p className="lede">
@@ -41,6 +43,7 @@ export default function Home() {
               : "mất kết nối"}
         </div>
       </section>
+      <OnboardingForm />
     </main>
   );
 }

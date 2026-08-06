@@ -12,11 +12,17 @@ blueprint Google Cloud trong `Smart_Education_Agent_GCP_Blueprint.docx`.
 
 ```bash
 pnpm install
-pnpm dev
+docker compose up -d postgres
+DATABASE_URL=postgresql://smart_education:smart_education@localhost:5432/smart_education pnpm --filter @smart-education/api db:migrate
+DATABASE_URL=postgresql://smart_education:smart_education@localhost:5432/smart_education pnpm dev
 ```
 
 - Web: http://localhost:3000
 - API health check: http://localhost:3001/health
+- Tạo hồ sơ ẩn danh: `POST http://localhost:3001/v1/students`
+
+Hồ sơ onboarding chỉ lưu dữ liệu học tập ẩn danh, không thu tên hoặc email. API đọc và
+cập nhật hồ sơ sẽ được thêm sau khi có lớp xác thực.
 
 ## Kiểm tra chất lượng
 

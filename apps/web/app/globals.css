@@ -13,23 +13,29 @@ body {
   margin: 0;
 }
 
+button,
+input {
+  font: inherit;
+}
+
 main {
   display: grid;
+  grid-template-columns: minmax(280px, 0.78fr) minmax(520px, 1.22fr);
+  gap: clamp(32px, 6vw, 88px);
+  width: min(1280px, 100%);
   min-height: 100vh;
-  place-items: center;
-  padding: 32px;
+  margin: 0 auto;
+  padding: clamp(32px, 6vw, 80px);
+  align-items: center;
 }
 
-.hero {
-  width: min(760px, 100%);
-  padding: clamp(32px, 7vw, 72px);
-  border: 1px solid #d7e0ee;
-  border-radius: 28px;
-  background: #ffffff;
-  box-shadow: 0 24px 70px rgb(30 64 112 / 12%);
+.intro {
+  position: sticky;
+  top: 48px;
 }
 
-.eyebrow {
+.eyebrow,
+.step-label {
   margin: 0 0 18px;
   color: #2b6cb0;
   font-size: 0.78rem;
@@ -37,32 +43,45 @@ main {
   letter-spacing: 0.14em;
 }
 
+h1,
+h2 {
+  color: #17365f;
+  letter-spacing: -0.045em;
+}
+
 h1 {
   margin: 0;
-  color: #17365f;
-  font-size: clamp(2.5rem, 7vw, 5rem);
-  letter-spacing: -0.05em;
-  line-height: 0.98;
+  font-size: clamp(3rem, 7vw, 6rem);
+  line-height: 0.96;
+}
+
+h2 {
+  margin: 0;
+  font-size: clamp(1.7rem, 3vw, 2.4rem);
 }
 
 .lede {
-  max-width: 620px;
+  max-width: 560px;
   margin: 28px 0;
   color: #4a5b73;
-  font-size: clamp(1rem, 2.2vw, 1.25rem);
+  font-size: clamp(1rem, 2vw, 1.2rem);
   line-height: 1.65;
 }
 
-.status {
+.status,
+.privacy-note {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 14px;
   border-radius: 999px;
-  background: #eef3f9;
+  background: #e9eff7;
   color: #33445c;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   font-weight: 600;
+}
+
+.status {
+  padding: 10px 14px;
 }
 
 .status-dot {
@@ -78,4 +97,168 @@ h1 {
 
 .status-dot--offline {
   background: #c53030;
+}
+
+.onboarding {
+  padding: clamp(26px, 4vw, 48px);
+  border: 1px solid #d7e0ee;
+  border-radius: 28px;
+  background: #fff;
+  box-shadow: 0 24px 70px rgb(30 64 112 / 12%);
+}
+
+.form-heading {
+  display: flex;
+  gap: 24px;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 30px;
+}
+
+.form-heading .step-label {
+  margin-bottom: 8px;
+}
+
+.privacy-note {
+  padding: 8px 12px;
+  white-space: nowrap;
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+label {
+  display: grid;
+  gap: 8px;
+  color: #42526a;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #cad5e3;
+  border-radius: 10px;
+  outline: none;
+  background: #fbfcfe;
+  color: #14213d;
+}
+
+input:focus {
+  border-color: #2b6cb0;
+  box-shadow: 0 0 0 3px rgb(43 108 176 / 13%);
+}
+
+fieldset {
+  margin: 30px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  margin-bottom: 14px;
+  color: #273951;
+  font-weight: 700;
+}
+
+.score-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.score-card {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #dce4ef;
+  border-radius: 14px;
+  background: #f7f9fc;
+}
+
+.score-card strong {
+  grid-column: 1 / -1;
+  color: #17365f;
+}
+
+.form-actions {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-top: 30px;
+}
+
+button {
+  min-height: 46px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 12px;
+  background: #1f5d9b;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background: #174b7e;
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.form-message {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.form-message--success {
+  color: #236b4b;
+}
+
+.form-message--error {
+  color: #a32323;
+}
+
+@media (max-width: 960px) {
+  main {
+    grid-template-columns: 1fr;
+  }
+
+  .intro {
+    position: static;
+  }
+}
+
+@media (max-width: 640px) {
+  main {
+    padding: 20px;
+  }
+
+  .onboarding {
+    border-radius: 20px;
+  }
+
+  .form-heading,
+  .form-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .privacy-note {
+    align-self: flex-start;
+  }
+
+  .field-grid,
+  .score-grid {
+    grid-template-columns: 1fr;
+  }
 }
