@@ -413,6 +413,88 @@ button:disabled {
   border-top: 1px solid #dce4ef;
 }
 
+.content-reviewer {
+  margin-top: 42px;
+  padding-top: 36px;
+  border-top: 1px solid #dce4ef;
+}
+
+.reviewer-panel {
+  display: grid;
+  gap: 18px;
+  margin-top: 22px;
+  padding: 20px;
+  border: 1px solid #dce4ef;
+  border-radius: 16px;
+  background: #f9fbfd;
+}
+
+.reviewer-panel h3,
+.review-card h4 {
+  margin: 0;
+  color: #17365f;
+}
+
+.wide-field {
+  grid-column: 1 / -1;
+}
+
+.content-json {
+  min-height: 440px;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.review-queue-heading {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.review-queue {
+  display: grid;
+  gap: 16px;
+}
+
+.review-card {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid #d7e0ee;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.review-card ol {
+  margin: 0;
+  padding-left: 24px;
+  color: #42526a;
+  line-height: 1.6;
+}
+
+.review-card pre {
+  max-height: 280px;
+  margin: 0;
+  padding: 14px;
+  overflow: auto;
+  border-radius: 10px;
+  background: #17253a;
+  color: #eaf2fb;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.button-danger {
+  background: #a83232;
+}
+
+.button-danger:hover:not(:disabled) {
+  background: #862626;
+}
+
 .assessment-controls {
   display: grid;
   grid-template-columns: minmax(150px, 1.3fr) repeat(3, minmax(92px, 0.7fr));
@@ -646,6 +728,15 @@ button:disabled {
   .planner-controls,
   .assessment-controls {
     grid-template-columns: 1fr;
+  }
+
+  .wide-field {
+    grid-column: 1;
+  }
+
+  .review-queue-heading {
+    align-items: stretch;
+    flex-direction: column;
   }
 
   .statement-list fieldset {

@@ -17,6 +17,7 @@ try {
     fileURLToPath(new URL("../../migrations/004_student_profile_lifecycle.sql", import.meta.url)),
     fileURLToPath(new URL("../../migrations/005_daily_plans.sql", import.meta.url)),
     fileURLToPath(new URL("../../migrations/006_assessments.sql", import.meta.url)),
+    fileURLToPath(new URL("../../migrations/007_content_review.sql", import.meta.url)),
   ];
 
   for (const migrationPath of migrationPaths) {

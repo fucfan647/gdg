@@ -53,7 +53,10 @@ const studentProfile = StudentProfileSchema.parse({
 });
 
 const authVerifier: AuthVerifier = {
-  verifyIdToken: vi.fn(async () => ({ userId: "firebase-user-123" })),
+  verifyIdToken: vi.fn(async () => ({
+    userId: "firebase-user-123",
+    isContentReviewer: false,
+  })),
 };
 
 function createStudentStore(overrides: Partial<StudentStore> = {}): StudentStore {

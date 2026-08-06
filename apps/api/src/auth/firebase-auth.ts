@@ -1,8 +1,13 @@
 import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 
+export interface AuthenticatedUser {
+  userId: string;
+  isContentReviewer: boolean;
+}
+
 export interface AuthVerifier {
-  verifyIdToken(idToken: string): Promise<{ userId: string }>;
+  verifyIdToken(idToken: string): Promise<AuthenticatedUser>;
 }
 
 export function createFirebaseAuthVerifier(projectId: string): AuthVerifier {
@@ -12,7 +17,10 @@ export function createFirebaseAuthVerifier(projectId: string): AuthVerifier {
   return {
     async verifyIdToken(idToken) {
       const decodedToken = await firebaseAuth.verifyIdToken(idToken);
-      return { userId: decodedToken.uid };
+      return {
+        userId: decodedToken.uid,
+        isContentReviewer: decodedToken.content_reviewer === true,
+      };
     },
   };
 }

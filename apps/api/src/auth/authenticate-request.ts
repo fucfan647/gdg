@@ -8,6 +8,15 @@ export async function authenticateRequest(
   reply: FastifyReply,
   authVerifier: AuthVerifier,
 ) {
+  const authenticatedUser = await authenticateUserRequest(request, reply, authVerifier);
+  return authenticatedUser?.userId ?? null;
+}
+
+export async function authenticateUserRequest(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  authVerifier: AuthVerifier,
+) {
   const authorization = request.headers.authorization;
   const [scheme, idToken, extraPart] = authorization?.split(" ") ?? [];
 
@@ -22,8 +31,7 @@ export async function authenticateRequest(
   }
 
   try {
-    const { userId } = await authVerifier.verifyIdToken(idToken);
-    return userId;
+    return await authVerifier.verifyIdToken(idToken);
   } catch {
     reply.code(401).send(
       AuthenticationErrorResponseSchema.parse({

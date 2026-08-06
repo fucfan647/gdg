@@ -21,7 +21,7 @@ import {
   type User,
 } from "firebase/auth";
 import { type FormEvent, useEffect, useState } from "react";
-
+import { ContentReviewerConsole } from "./content-reviewer-console";
 import { DailyPlanner } from "./daily-planner";
 import { PracticeAssessment } from "./practice-assessment";
 
@@ -473,6 +473,8 @@ export function StudentProfileForm() {
           <PracticeAssessment user={user} />
         </>
       ) : null}
+
+      {user ? <ContentReviewerConsole user={user} /> : null}
 
       {profileState === "error" && message ? (
         <p className="form-message form-message--error" role="alert">

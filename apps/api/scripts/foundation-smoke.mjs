@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
+import { deleteApp, initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
 import postgres from "postgres";
 
 const apiUrl = process.env.SMOKE_API_URL ?? "http://127.0.0.1:3001";
@@ -9,12 +11,8 @@ const databaseUrl = process.env.DATABASE_URL;
 assert.ok(databaseUrl, "DATABASE_URL is required for the isolated foundation smoke test.");
 
 const sql = postgres(databaseUrl, { max: 1 });
-const sourceId = `src_${randomUUID()}`;
-const contextId = `ctx_${randomUUID()}`;
 const questionFixtures = [
   {
-    questionRevisionId: `qrv_${randomUUID()}`,
-    questionId: `que_${randomUUID()}`,
     type: "MCQ_SINGLE",
     difficulty: 1,
     topic: "Hàm số",
@@ -28,11 +26,9 @@ const questionFixtures = [
     rubric: [],
     explanationSteps: ["Thay x = 1 vào f(x) = x + 1 để được f(1) = 2."],
     commonTraps: ["Nhầm f(1) với hệ số của x."],
-    parentContextId: null,
+    parentContext: null,
   },
   {
-    questionRevisionId: `qrv_${randomUUID()}`,
-    questionId: `que_${randomUUID()}`,
     type: "TRUE_FALSE_CLUSTER",
     difficulty: 2,
     topic: "Mệnh đề",
@@ -46,11 +42,9 @@ const questionFixtures = [
     rubric: [],
     explanationSteps: ["Đối chiếu từng mệnh đề với định nghĩa số chẵn và quan hệ thứ tự."],
     commonTraps: [],
-    parentContextId: null,
+    parentContext: null,
   },
   {
-    questionRevisionId: `qrv_${randomUUID()}`,
-    questionId: `que_${randomUUID()}`,
     type: "SHORT_ANSWER",
     difficulty: 3,
     topic: "Số thập phân",
@@ -64,11 +58,9 @@ const questionFixtures = [
     rubric: [],
     explanationSteps: ["Làm tròn π = 3.14159... đến hai chữ số thập phân."],
     commonTraps: ["Cắt chữ số thay vì làm tròn."],
-    parentContextId: null,
+    parentContext: null,
   },
   {
-    questionRevisionId: `qrv_${randomUUID()}`,
-    questionId: `que_${randomUUID()}`,
     type: "ESSAY",
     difficulty: 4,
     topic: "Lập luận toán học",
@@ -88,11 +80,9 @@ const questionFixtures = [
     ],
     explanationSteps: [],
     commonTraps: ["Chỉ nêu ví dụ mà không chứng minh tổng quát."],
-    parentContextId: null,
+    parentContext: null,
   },
   {
-    questionRevisionId: `qrv_${randomUUID()}`,
-    questionId: `que_${randomUUID()}`,
     type: "READING_COMPREHENSION",
     difficulty: 5,
     topic: "Đọc hiểu dữ liệu",
@@ -112,156 +102,36 @@ const questionFixtures = [
     ],
     explanationSteps: [],
     commonTraps: ["Nêu xu hướng nhưng không dùng dữ kiện."],
-    parentContextId: contextId,
+    parentContext: {
+      content: "Một đại lượng tăng từ 10 lên 15 trong ba kỳ quan sát liên tiếp.",
+      media_refs: [],
+    },
   },
 ];
 
-await sql.begin(async (transaction) => {
-  const createdAt = new Date().toISOString();
-  await transaction`
-    INSERT INTO question_sources (
-      id,
-      publisher,
-      source_url,
-      source_year,
-      source_citation,
-      license_status,
-      checksum,
-      created_at
-    ) VALUES (
-      ${sourceId},
-      'Smart Education smoke fixture',
-      null,
-      2026,
-      'Nội dung nội bộ chỉ dùng cho isolated smoke test.',
-      'INTERNAL_AUTHORED',
-      ${`smoke-${randomUUID()}`},
-      ${createdAt}
-    )
-  `;
-  await transaction`
-    INSERT INTO question_contexts (id, source_id, content, media_refs, created_at)
-    VALUES (
-      ${contextId},
-      ${sourceId},
-      'Một đại lượng tăng từ 10 lên 15 trong ba kỳ quan sát liên tiếp.',
-      ${transaction.json([])},
-      ${createdAt}
-    )
-  `;
-
-  for (const fixture of questionFixtures) {
-    await transaction`
-      INSERT INTO question_revisions (
-        id,
-        question_id,
-        revision,
-        is_current,
-        source_id,
-        source_revision,
-        parent_context_id,
-        content_hash,
-        subject_code,
-        subject_name,
-        curriculum_version,
-        grade,
-        domain,
-        topic,
-        cognitive_level,
-        question_type,
-        difficulty,
-        stem,
-        options,
-        statements,
-        answer_format,
-        estimated_minutes,
-        media_refs,
-        formulas_latex,
-        explanation_preview,
-        validation_status,
-        reviewer_id,
-        conflict_flag,
-        visibility,
-        created_at
-      ) VALUES (
-        ${fixture.questionRevisionId},
-        ${fixture.questionId},
-        1,
-        true,
-        ${sourceId},
-        1,
-        ${fixture.parentContextId},
-        ${`content-${randomUUID()}`},
-        'MATH',
-        'Toán',
-        'GDPT_2018',
-        12,
-        'SMOKE_TEST',
-        ${fixture.topic},
-        'APPLY',
-        ${fixture.type},
-        ${fixture.difficulty},
-        ${fixture.stem},
-        ${transaction.json(fixture.options)},
-        ${transaction.json(fixture.statements)},
-        ${fixture.answerFormat},
-        3,
-        ${transaction.json([])},
-        ${transaction.json([])},
-        'Nêu mục tiêu kỹ năng, không chứa đáp án.',
-        'APPROVED',
-        'smoke-reviewer',
-        false,
-        'STUDENT',
-        ${createdAt}
-      )
-    `;
-    await transaction`
-      INSERT INTO question_skills (question_revision_id, skill_id, weight)
-      VALUES (${fixture.questionRevisionId}, ${fixture.skillId}, 1)
-    `;
-    await transaction`
-      INSERT INTO question_solutions (
-        question_revision_id,
-        answer_private,
-        numeric_tolerance,
-        rubric,
-        explanation_steps,
-        common_traps,
-        visibility
-      ) VALUES (
-        ${fixture.questionRevisionId},
-        ${transaction.json(fixture.answerPrivate)},
-        ${fixture.numericTolerance},
-        ${transaction.json(fixture.rubric)},
-        ${transaction.json(fixture.explanationSteps)},
-        ${transaction.json(fixture.commonTraps)},
-        'PRIVATE_AFTER_SUBMIT'
-      )
-    `;
-  }
-});
-
+const email = `foundation-smoke-${randomUUID()}@example.test`;
+const password = "FoundationSmoke123!";
 const authResponse = await fetch(
   `${authEmulatorUrl}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-api-key`,
   {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
-      email: `foundation-smoke-${randomUUID()}@example.test`,
-      password: "FoundationSmoke123!",
+      email,
+      password,
       returnSecureToken: true,
     }),
   },
 );
 const authBody = await authResponse.json();
 assert.equal(authResponse.status, 200, JSON.stringify(authBody));
+let idToken = authBody.idToken;
 
-async function request(method, path, body) {
+async function request(method, path, body, requestToken = idToken) {
   const response = await fetch(`${apiUrl}${path}`, {
     method,
     headers: {
-      authorization: `Bearer ${authBody.idToken}`,
+      authorization: `Bearer ${requestToken}`,
       ...(body ? { "content-type": "application/json" } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
@@ -269,6 +139,29 @@ async function request(method, path, body) {
 
   return { status: response.status, body: await response.json() };
 }
+
+const forbiddenReviewQueue = await request("GET", "/v1/content/review-queue");
+assert.equal(forbiddenReviewQueue.status, 403, JSON.stringify(forbiddenReviewQueue.body));
+
+process.env.FIREBASE_AUTH_EMULATOR_HOST = new URL(authEmulatorUrl).host;
+const adminApp = initializeApp(
+  { projectId: "demo-smart-education" },
+  `foundation-smoke-${randomUUID()}`,
+);
+await getAuth(adminApp).setCustomUserClaims(authBody.localId, { content_reviewer: true });
+await deleteApp(adminApp);
+
+const refreshedAuthResponse = await fetch(
+  `${authEmulatorUrl}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-api-key`,
+  {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email, password, returnSecureToken: true }),
+  },
+);
+const refreshedAuthBody = await refreshedAuthResponse.json();
+assert.equal(refreshedAuthResponse.status, 200, JSON.stringify(refreshedAuthBody));
+idToken = refreshedAuthBody.idToken;
 
 const profile = {
   grade: 12,
@@ -349,6 +242,149 @@ assert.equal(currentPlan.body.plan.plan_id, secondPlan.body.plan.plan_id);
 
 const invalidPlan = await request("POST", "/v1/plans/daily", {});
 assert.equal(invalidPlan.status, 400, JSON.stringify(invalidPlan.body));
+
+const sourceRequest = {
+  publisher: "Smart Education smoke fixture",
+  source_url: null,
+  source_year: 2026,
+  source_citation: "Nội dung nội bộ chỉ dùng cho isolated smoke test.",
+  license_status: "INTERNAL_AUTHORED",
+  checksum: "a".repeat(64),
+};
+const createdSource = await request("POST", "/v1/content/sources", sourceRequest);
+assert.equal(createdSource.status, 201, JSON.stringify(createdSource.body));
+const sourceId = createdSource.body.source.source_id;
+
+const duplicateSource = await request("POST", "/v1/content/sources", sourceRequest);
+assert.equal(duplicateSource.status, 409, JSON.stringify(duplicateSource.body));
+assert.equal(duplicateSource.body.error, "SOURCE_ALREADY_EXISTS");
+
+const createdQuestions = [];
+const canonicalQuestions = [];
+for (const fixture of questionFixtures) {
+  let solution;
+  if (fixture.type === "MCQ_SINGLE") {
+    solution = {
+      kind: fixture.type,
+      correct_option_index: fixture.answerPrivate.correct_option_index,
+      explanation_steps: fixture.explanationSteps,
+      common_traps: fixture.commonTraps,
+    };
+  } else if (fixture.type === "TRUE_FALSE_CLUSTER") {
+    solution = {
+      kind: fixture.type,
+      statements: fixture.answerPrivate.statements,
+      explanation_steps: fixture.explanationSteps,
+      common_traps: fixture.commonTraps,
+    };
+  } else if (fixture.type === "SHORT_ANSWER") {
+    solution = {
+      kind: fixture.type,
+      accepted_answers: fixture.answerPrivate.accepted_answers,
+      numeric_answer: fixture.answerPrivate.numeric_answer,
+      numeric_tolerance: fixture.numericTolerance,
+      explanation_steps: fixture.explanationSteps,
+      common_traps: fixture.commonTraps,
+    };
+  } else {
+    solution = {
+      kind: fixture.type,
+      rubric: fixture.rubric,
+      explanation_steps: fixture.explanationSteps,
+      common_traps: fixture.commonTraps,
+    };
+  }
+
+  const canonicalQuestion = {
+    source_id: sourceId,
+    source_revision: 1,
+    parent_context: fixture.parentContext,
+    subject_code: "MATH",
+    curriculum_version: "GDPT_2018",
+    grade: 12,
+    domain: "SMOKE_TEST",
+    topic: fixture.topic,
+    skills: [{ skill_id: fixture.skillId, weight: 1 }],
+    cognitive_level: "APPLY",
+    question_type: fixture.type,
+    difficulty: fixture.difficulty,
+    stem: fixture.stem,
+    options: fixture.options,
+    statements: fixture.statements,
+    answer_format: fixture.answerFormat,
+    estimated_minutes: 3,
+    media_refs: [],
+    formulas_latex: [],
+    explanation_preview: "Nêu mục tiêu kỹ năng, không chứa đáp án.",
+    conflict_flag: false,
+    solution,
+  };
+  canonicalQuestions.push(canonicalQuestion);
+
+  const createdQuestion = await request("POST", "/v1/content/questions", canonicalQuestion);
+  assert.equal(createdQuestion.status, 201, JSON.stringify(createdQuestion.body));
+  assert.equal(createdQuestion.body.question.validation_status, "DRAFT");
+  createdQuestions.push(createdQuestion.body.question);
+
+  if (createdQuestions.length === 1) {
+    const duplicateQuestion = await request("POST", "/v1/content/questions", canonicalQuestion);
+    assert.equal(duplicateQuestion.status, 409, JSON.stringify(duplicateQuestion.body));
+    assert.equal(duplicateQuestion.body.error, "DUPLICATE_CONTENT");
+  }
+
+  const submittedQuestion = await request(
+    "POST",
+    `/v1/content/question-revisions/${createdQuestion.body.question.question_revision_id}/submit-review`,
+  );
+  assert.equal(submittedQuestion.status, 200, JSON.stringify(submittedQuestion.body));
+  assert.equal(submittedQuestion.body.question.validation_status, "IN_REVIEW");
+}
+
+const reviewQueue = await request("GET", "/v1/content/review-queue");
+assert.equal(reviewQueue.status, 200, JSON.stringify(reviewQueue.body));
+assert.equal(reviewQueue.body.items.length, 5);
+
+for (const question of createdQuestions) {
+  const approvedQuestion = await request(
+    "POST",
+    `/v1/content/question-revisions/${question.question_revision_id}/review`,
+    { decision: "APPROVE", note: "Smoke review: cấu trúc và lời giải đạt yêu cầu." },
+  );
+  assert.equal(approvedQuestion.status, 200, JSON.stringify(approvedQuestion.body));
+  assert.equal(approvedQuestion.body.question.validation_status, "APPROVED");
+  assert.equal(approvedQuestion.body.question.is_current, true);
+  assert.equal(approvedQuestion.body.question.visibility, "STUDENT");
+}
+
+const resubmittedApprovedQuestion = await request(
+  "POST",
+  `/v1/content/question-revisions/${createdQuestions[0].question_revision_id}/submit-review`,
+);
+assert.equal(
+  resubmittedApprovedQuestion.status,
+  409,
+  JSON.stringify(resubmittedApprovedQuestion.body),
+);
+
+const secondRevision = await request(
+  "POST",
+  `/v1/content/questions/${createdQuestions[0].question_id}/revisions`,
+  canonicalQuestions[0],
+);
+assert.equal(secondRevision.status, 201, JSON.stringify(secondRevision.body));
+assert.equal(secondRevision.body.question.revision, 2);
+const submittedSecondRevision = await request(
+  "POST",
+  `/v1/content/question-revisions/${secondRevision.body.question.question_revision_id}/submit-review`,
+);
+assert.equal(submittedSecondRevision.status, 200, JSON.stringify(submittedSecondRevision.body));
+const rejectedSecondRevision = await request(
+  "POST",
+  `/v1/content/question-revisions/${secondRevision.body.question.question_revision_id}/review`,
+  { decision: "REJECT", note: "Smoke review: kiểm tra nhánh từ chối revision." },
+);
+assert.equal(rejectedSecondRevision.status, 200, JSON.stringify(rejectedSecondRevision.body));
+assert.equal(rejectedSecondRevision.body.question.validation_status, "REJECTED");
 
 const emptyAssessment = await request("POST", "/v1/assessments/practice", {
   subject_code: "CHEMISTRY",
@@ -439,11 +475,17 @@ const [assessmentCounts] = await sql`
   SELECT
     (SELECT COUNT(*) FROM attempts WHERE assessment_id = ${practiceAssessment.body.assessment.assessment_id}) AS attempts,
     (SELECT COUNT(*) FROM learning_events WHERE assessment_id = ${practiceAssessment.body.assessment.assessment_id}) AS learning_events,
+    (SELECT COUNT(*) FROM content_events WHERE event_name = 'content.approved') AS content_approved,
+    (SELECT COUNT(*) FROM audit_events WHERE actor_user_id = ${authBody.localId} AND event_type = 'content.draft_created') AS content_drafts,
+    (SELECT COUNT(*) FROM audit_events WHERE actor_user_id = ${authBody.localId} AND event_type = 'content.review_submitted') AS content_submitted,
     (SELECT COUNT(*) FROM audit_events WHERE actor_user_id = ${authBody.localId} AND event_type = 'assessment.created') AS assessment_created,
     (SELECT COUNT(*) FROM audit_events WHERE actor_user_id = ${authBody.localId} AND event_type = 'assessment.submitted') AS assessment_submitted
 `;
 assert.equal(Number(assessmentCounts.attempts), 5);
 assert.equal(Number(assessmentCounts.learning_events), 5);
+assert.equal(Number(assessmentCounts.content_approved), 5);
+assert.equal(Number(assessmentCounts.content_drafts), 6);
+assert.equal(Number(assessmentCounts.content_submitted), 6);
 assert.equal(Number(assessmentCounts.assessment_created), 1);
 assert.equal(Number(assessmentCounts.assessment_submitted), 1);
 
@@ -461,6 +503,11 @@ console.log(
     plan_recreate: secondPlan.status,
     plan_current_version: currentPlan.body.plan.version,
     plan_invalid: invalidPlan.status,
+    content_forbidden: forbiddenReviewQueue.status,
+    content_source: createdSource.status,
+    content_source_duplicate: duplicateSource.status,
+    content_approved: Number(assessmentCounts.content_approved),
+    content_revision_rejected: rejectedSecondRevision.body.question.validation_status,
     assessment_empty: emptyAssessment.body.retrieval_status,
     assessment_create: practiceAssessment.status,
     assessment_submit: assessmentSubmission.status,

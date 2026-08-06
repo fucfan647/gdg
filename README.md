@@ -52,6 +52,14 @@ Google trong Firebase Authentication > Sign-in method.
 - Tạo bài đánh giá từ câu hỏi đã duyệt: `POST http://localhost:3001/v1/assessments/practice`
 - Nộp bài và mở lời giải:
   `POST http://localhost:3001/v1/assessments/:assessment_id/submissions`
+- Đăng ký nguồn nội dung: `POST http://localhost:3001/v1/content/sources`
+- Tạo câu hỏi/revision: `POST http://localhost:3001/v1/content/questions` hoặc
+  `POST http://localhost:3001/v1/content/questions/:question_id/revisions`
+- Gửi revision để duyệt:
+  `POST http://localhost:3001/v1/content/question-revisions/:question_revision_id/submit-review`
+- Lấy hàng chờ duyệt: `GET http://localhost:3001/v1/content/review-queue`
+- Phê duyệt hoặc từ chối:
+  `POST http://localhost:3001/v1/content/question-revisions/:question_revision_id/review`
 
 Hồ sơ onboarding chỉ lưu dữ liệu học tập và Firebase UID, không lưu tên hoặc
 email. Firebase Authentication quản lý danh tính; API xác minh ID token trước khi
@@ -76,6 +84,14 @@ theo môn/dạng/độ khó và số lần đã làm, chưa phải adaptive RAG 
 production không có câu seed; khi chưa ingest nội dung đã duyệt, API trả
 `NO_VERIFIED_QUESTION` thay vì tạo câu hoặc nguồn giả.
 
+Content workflow v1 triển khai đường MVP `source registry → canonical draft →
+structural gate → human review → publish`. Mọi endpoint content yêu cầu Firebase
+custom claim `content_reviewer=true`; API kiểm quyền và ghi actor/audit ở backend.
+Reviewer nhập canonical JSON qua console sau khi đăng nhập. Chỉ revision
+`APPROVED`, không có conflict mới thành current và sinh `content.approved`.
+Upload PDF/ảnh, MIME/OCR, Document AI, Gemini extraction, semantic duplicate và
+embedding/index chưa nằm trong nhóm này; phạm vi và quyết định chi tiết ở ADR 0007.
+
 ## Kiểm tra chất lượng
 
 ```bash
@@ -92,8 +108,9 @@ tra xuyên suốt vòng đời hồ sơ, planner và assessment bằng:
 pnpm --filter @smart-education/api smoke:foundation
 ```
 
-Smoke script chèn các câu hỏi `INTERNAL_AUTHORED` tạm để kiểm tra đủ năm dạng câu.
-Không chạy script này với database production.
+Smoke script dùng API content để đăng ký nguồn, tạo, gửi duyệt và phát hành các
+câu hỏi `INTERNAL_AUTHORED` trước khi kiểm tra đủ năm dạng assessment. Không chạy
+script này với database production.
 
 ## Cấu trúc
 
