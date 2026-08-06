@@ -7,6 +7,11 @@ Các lựa chọn triển khai chưa được blueprint quy định được ghi
 [`docs/decisions`](docs/decisions/README.md). Các ADR hiện tại đã được chủ dự án
 duyệt và là cơ sở cho các bước triển khai tiếp theo.
 
+Đường triển khai staging bằng Cloud Build, Cloud Run, Cloud SQL và Secret Manager
+được hướng dẫn tại [`infra/gcp`](infra/gcp/README.md). Script yêu cầu project,
+region, service account, Cloud SQL connection name và secret version rõ ràng; nó
+không tự tạo tài nguyên có chi phí hoặc tự cấp IAM rộng.
+
 ## Yêu cầu
 
 - Node.js 20.9 trở lên

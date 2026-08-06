@@ -24,6 +24,7 @@ trong code không đồng nghĩa với việc lựa chọn đó đã được du
 | [0009](0009-gemini-advisory-orchestration.md) | Gemini làm lớp cố vấn có kiểm soát | Accepted |
 | [0010](0010-wellness-safety-guardrail.md) | Wellness rule-first và safety guardrail | Accepted |
 | [0011](0011-observability-and-foundation-evaluation.md) | Observability và foundation golden evaluation | Accepted |
+| [0012](0012-cloud-run-staging-packaging.md) | Đóng gói staging trên Cloud Run | Accepted |
 
 Các thay đổi tiếp theo phải tuân theo ADR ở trạng thái `Accepted`. Khi một quyết
 định cần thay đổi, tạo ADR thay thế thay vì sửa lại lịch sử quyết định.

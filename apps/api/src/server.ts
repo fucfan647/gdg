@@ -10,6 +10,7 @@ import { createPostgresAssessmentStore } from "./assessments/assessment-store.js
 import { createFirebaseAuthVerifier } from "./auth/firebase-auth.js";
 import { registerContentRoutes } from "./content/content-routes.js";
 import { createPostgresContentStore } from "./content/content-store.js";
+import { readDatabaseConfig } from "./db/database-config.js";
 import { registerMasteryRoutes } from "./mastery/mastery-routes.js";
 import { createPostgresMasteryStore } from "./mastery/mastery-store.js";
 import { registerReadinessRoutes } from "./operations/readiness-routes.js";
@@ -20,10 +21,7 @@ import { createPostgresStudentStore } from "./students/student-store.js";
 import { registerWellnessRoutes } from "./wellness/wellness-routes.js";
 import { createPostgresWellnessStore } from "./wellness/wellness-store.js";
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) {
-  throw new Error("DATABASE_URL is required to start the API.");
-}
+const databaseConfig = readDatabaseConfig(process.env);
 
 const firebaseProjectId = process.env.FIREBASE_PROJECT_ID;
 if (!firebaseProjectId) {
@@ -38,7 +36,7 @@ if (!geminiApiKey) {
 const geminiModel = process.env.GEMINI_MODEL ?? "gemini-3.6-flash";
 const geminiApiBaseUrl = process.env.GEMINI_API_BASE_URL;
 
-const sql = postgres(databaseUrl);
+const sql = postgres(databaseConfig.url, databaseConfig.options);
 const authVerifier = createFirebaseAuthVerifier(firebaseProjectId);
 const studentStore = createPostgresStudentStore(sql);
 const wellnessStore = createPostgresWellnessStore(sql);

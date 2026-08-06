@@ -2,12 +2,10 @@ import { fileURLToPath } from "node:url";
 
 import postgres from "postgres";
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) {
-  throw new Error("DATABASE_URL is required to run migrations.");
-}
+import { readDatabaseConfig } from "./database-config.js";
 
-const sql = postgres(databaseUrl, { max: 1 });
+const databaseConfig = readDatabaseConfig(process.env);
+const sql = postgres(databaseConfig.url, { ...databaseConfig.options, max: 1 });
 
 try {
   const migrationPaths = [
