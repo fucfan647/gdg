@@ -1,6 +1,6 @@
 # ADR 0001: TypeScript monorepo và application stack
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-08-06
 
 ## Bối cảnh

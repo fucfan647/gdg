@@ -1,6 +1,6 @@
 # ADR 0002: Cơ sở dữ liệu vận hành cho MVP
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-08-06
 
 ## Bối cảnh

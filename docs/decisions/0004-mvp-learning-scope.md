@@ -1,6 +1,6 @@
 # ADR 0004: Phạm vi học tập của MVP
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-08-06
 
 ## Bối cảnh

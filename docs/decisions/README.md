@@ -13,11 +13,10 @@ trong code không đồng nghĩa với việc lựa chọn đó đã được du
 
 | ADR | Nội dung | Trạng thái |
 | --- | --- | --- |
-| [0001](0001-application-stack.md) | TypeScript monorepo và application stack | Proposed |
-| [0002](0002-operational-database.md) | Cơ sở dữ liệu vận hành cho MVP | Proposed |
-| [0003](0003-identity-and-data-boundary.md) | Xác thực và ranh giới dữ liệu | Proposed |
-| [0004](0004-mvp-learning-scope.md) | Phạm vi học tập của MVP | Proposed |
+| [0001](0001-application-stack.md) | TypeScript monorepo và application stack | Accepted |
+| [0002](0002-operational-database.md) | Cơ sở dữ liệu vận hành cho MVP | Accepted |
+| [0003](0003-identity-and-data-boundary.md) | Xác thực và ranh giới dữ liệu | Accepted |
+| [0004](0004-mvp-learning-scope.md) | Phạm vi học tập của MVP | Accepted |
 
-Sau khi các ADR được duyệt, đổi trạng thái của từng file sang `Accepted` trong
-một commit riêng trước khi tiếp tục triển khai tính năng phụ thuộc vào quyết định
-đó.
+Các thay đổi tiếp theo phải tuân theo ADR ở trạng thái `Accepted`. Khi một quyết
+định cần thay đổi, tạo ADR thay thế thay vì sửa lại lịch sử quyết định.

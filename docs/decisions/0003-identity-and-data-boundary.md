@@ -1,6 +1,6 @@
 # ADR 0003: Xác thực và ranh giới dữ liệu
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-08-06
 
 ## Bối cảnh

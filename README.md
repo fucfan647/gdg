@@ -4,8 +4,8 @@ Monorepo cho nền tảng học tập thích ứng dành cho học sinh lớp 12
 blueprint Google Cloud trong `Smart_Education_Agent_GCP_Blueprint.docx`.
 
 Các lựa chọn triển khai chưa được blueprint quy định được ghi tại
-[`docs/decisions`](docs/decisions/README.md). ADR ở trạng thái `Proposed` cần được
-chủ dự án duyệt trước khi phát triển tính năng phụ thuộc vào chúng.
+[`docs/decisions`](docs/decisions/README.md). Các ADR hiện tại đã được chủ dự án
+duyệt và là cơ sở cho các bước triển khai tiếp theo.
 
 ## Yêu cầu
 
