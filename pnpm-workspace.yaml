@@ -2,6 +2,10 @@ packages:
   - apps/*
   - packages/*
 allowBuilds:
+  '@firebase/util': true
   esbuild: true
+  protobufjs: true
+  re2: true
 minimumReleaseAgeExclude:
   - tsx@4.23.8
+  - firebase-tools@15.26.0

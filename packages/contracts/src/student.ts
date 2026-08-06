@@ -122,5 +122,10 @@ export const ValidationErrorResponseSchema = z.object({
   ),
 });
 
+export const AuthenticationErrorResponseSchema = z.object({
+  error: z.literal("UNAUTHENTICATED"),
+  message: z.string(),
+});
+
 export type CreateStudentRequest = z.infer<typeof CreateStudentRequestSchema>;
 export type StudentProfile = z.infer<typeof StudentProfileSchema>;

@@ -10,10 +10,14 @@ if (!databaseUrl) {
 const sql = postgres(databaseUrl, { max: 1 });
 
 try {
-  const migrationPath = fileURLToPath(
-    new URL("../../migrations/001_student_profiles.sql", import.meta.url),
-  );
-  await sql.file(migrationPath);
+  const migrationPaths = [
+    fileURLToPath(new URL("../../migrations/001_student_profiles.sql", import.meta.url)),
+    fileURLToPath(new URL("../../migrations/002_student_ownership.sql", import.meta.url)),
+  ];
+
+  for (const migrationPath of migrationPaths) {
+    await sql.file(migrationPath);
+  }
 } finally {
   await sql.end();
 }

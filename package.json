@@ -7,15 +7,19 @@
     "node": ">=20.9.0"
   },
   "scripts": {
+    "auth:emulator": "firebase emulators:start --only auth --project demo-smart-education",
     "predev": "pnpm --filter @smart-education/contracts build",
     "dev": "pnpm --parallel --filter @smart-education/contracts --filter @smart-education/api --filter @smart-education/web dev",
     "build": "pnpm --recursive build",
     "lint": "biome check .",
     "format": "biome check --write .",
+    "pretypecheck": "pnpm --filter @smart-education/contracts build",
     "typecheck": "pnpm --recursive typecheck",
+    "pretest": "pnpm --filter @smart-education/contracts build",
     "test": "pnpm --recursive --if-present test"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.5.7"
+    "@biomejs/biome": "2.5.7",
+    "firebase-tools": "15.26.0"
   }
 }

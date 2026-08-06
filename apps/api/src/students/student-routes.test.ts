@@ -6,6 +6,7 @@ import {
 import { describe, expect, it, vi } from "vitest";
 
 import { buildApp } from "../app.js";
+import type { AuthVerifier } from "../auth/firebase-auth.js";
 import { registerStudentRoutes } from "./student-routes.js";
 import type { StudentStore } from "./student-store.js";
 
@@ -27,6 +28,10 @@ const requestBody = {
   },
 } as const;
 
+const authVerifier: AuthVerifier = {
+  verifyIdToken: vi.fn(async () => ({ userId: "firebase-user-123" })),
+};
+
 describe("POST /v1/students", () => {
   it("creates a validated pseudonymous student profile", async () => {
     const create = vi.fn(async () =>
@@ -43,7 +48,43 @@ describe("POST /v1/students", () => {
     );
     const studentStore: StudentStore = { create };
     const app = buildApp();
-    registerStudentRoutes(app, studentStore);
+    registerStudentRoutes(app, studentStore, authVerifier);
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/students",
+      headers: { authorization: "Bearer valid-token" },
+      payload: requestBody,
+    });
+    await app.close();
+
+    expect(response.statusCode).toBe(201);
+    expect(CreateStudentResponseSchema.parse(response.json()).student.student_id).toMatch(/^stu_/);
+    expect(create).toHaveBeenCalledWith("firebase-user-123", requestBody);
+  });
+
+  it("rejects invalid input before writing to the database", async () => {
+    const create = vi.fn<StudentStore["create"]>();
+    const app = buildApp();
+    registerStudentRoutes(app, { create }, authVerifier);
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/students",
+      headers: { authorization: "Bearer valid-token" },
+      payload: { ...requestBody, grade: 11 },
+    });
+    await app.close();
+
+    expect(response.statusCode).toBe(400);
+    expect(ValidationErrorResponseSchema.parse(response.json()).error).toBe("INVALID_REQUEST");
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("rejects requests without a Firebase ID token", async () => {
+    const create = vi.fn<StudentStore["create"]>();
+    const app = buildApp();
+    registerStudentRoutes(app, { create }, authVerifier);
 
     const response = await app.inject({
       method: "POST",
@@ -52,25 +93,31 @@ describe("POST /v1/students", () => {
     });
     await app.close();
 
-    expect(response.statusCode).toBe(201);
-    expect(CreateStudentResponseSchema.parse(response.json()).student.student_id).toMatch(/^stu_/);
-    expect(create).toHaveBeenCalledOnce();
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toMatchObject({ error: "UNAUTHENTICATED" });
+    expect(create).not.toHaveBeenCalled();
   });
 
-  it("rejects invalid input before writing to the database", async () => {
+  it("rejects an invalid Firebase ID token", async () => {
     const create = vi.fn<StudentStore["create"]>();
+    const rejectToken: AuthVerifier = {
+      verifyIdToken: vi.fn(async () => {
+        throw new Error("invalid token");
+      }),
+    };
     const app = buildApp();
-    registerStudentRoutes(app, { create });
+    registerStudentRoutes(app, { create }, rejectToken);
 
     const response = await app.inject({
       method: "POST",
       url: "/v1/students",
-      payload: { ...requestBody, grade: 11 },
+      headers: { authorization: "Bearer invalid-token" },
+      payload: requestBody,
     });
     await app.close();
 
-    expect(response.statusCode).toBe(400);
-    expect(ValidationErrorResponseSchema.parse(response.json()).error).toBe("INVALID_REQUEST");
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toMatchObject({ error: "UNAUTHENTICATED" });
     expect(create).not.toHaveBeenCalled();
   });
 });

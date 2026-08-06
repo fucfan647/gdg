@@ -1,10 +1,22 @@
 "use client";
 
 import {
+  AuthenticationErrorResponseSchema,
   CreateStudentResponseSchema,
   ValidationErrorResponseSchema,
 } from "@smart-education/contracts";
-import { type FormEvent, useState } from "react";
+import { getApps, initializeApp } from "firebase/app";
+import {
+  type Auth,
+  connectAuthEmulator,
+  GoogleAuthProvider,
+  getAuth,
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  type User,
+} from "firebase/auth";
+import { type FormEvent, useEffect, useState } from "react";
 
 const subjects = [
   { code: "MATH", name: "Toán", current: 7.4, target: 9 },
@@ -13,11 +25,95 @@ const subjects = [
 ] as const;
 
 export function OnboardingForm() {
+  const [firebaseAuth, setFirebaseAuth] = useState<Auth | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [authState, setAuthState] = useState<"loading" | "signed-out" | "signed-in" | "error">(
+    "loading",
+  );
+  const [authAction, setAuthAction] = useState<"idle" | "signing-in" | "signing-out">("idle");
+  const [authMessage, setAuthMessage] = useState("");
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [message, setMessage] = useState("");
 
+  useEffect(() => {
+    try {
+      const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
+      const authDomain = process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN;
+      const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+      const appId = process.env.NEXT_PUBLIC_FIREBASE_APP_ID;
+
+      if (!apiKey || !authDomain || !projectId || !appId) {
+        throw new Error(
+          "Thiếu cấu hình Firebase public. Hãy tạo apps/web/.env.local từ .env.example.",
+        );
+      }
+
+      const appName = "smart-education-web";
+      const existingApp = getApps().find((app) => app.name === appName);
+      const firebaseApp =
+        existingApp ?? initializeApp({ apiKey, authDomain, projectId, appId }, appName);
+      const auth = getAuth(firebaseApp);
+      const emulatorUrl = process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL;
+
+      if (!existingApp && emulatorUrl) {
+        connectAuthEmulator(auth, emulatorUrl, { disableWarnings: true });
+      }
+
+      setFirebaseAuth(auth);
+
+      return onAuthStateChanged(auth, (currentUser) => {
+        setUser(currentUser);
+        setAuthState(currentUser ? "signed-in" : "signed-out");
+      });
+    } catch (error) {
+      setAuthState("error");
+      setAuthMessage(error instanceof Error ? error.message : "Không thể khởi tạo Firebase Auth.");
+    }
+  }, []);
+
+  async function handleSignIn() {
+    if (!firebaseAuth) {
+      return;
+    }
+
+    setAuthAction("signing-in");
+    setAuthMessage("");
+    try {
+      await signInWithPopup(firebaseAuth, new GoogleAuthProvider());
+    } catch (error) {
+      setAuthMessage(error instanceof Error ? error.message : "Không thể đăng nhập.");
+    } finally {
+      setAuthAction("idle");
+    }
+  }
+
+  async function handleSignOut() {
+    if (!firebaseAuth) {
+      return;
+    }
+
+    setAuthAction("signing-out");
+    setAuthMessage("");
+    try {
+      await signOut(firebaseAuth);
+      setStatus("idle");
+      setMessage("");
+    } catch (error) {
+      setAuthMessage(error instanceof Error ? error.message : "Không thể đăng xuất.");
+    } finally {
+      setAuthAction("idle");
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (!user) {
+      setStatus("error");
+      setMessage("Hãy đăng nhập trước khi tạo hồ sơ.");
+      return;
+    }
+
     setStatus("submitting");
     setMessage("");
 
@@ -47,13 +143,24 @@ export function OnboardingForm() {
     };
 
     try {
+      const idToken = await user.getIdToken();
       const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
       const response = await fetch(`${apiUrl}/v1/students`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          authorization: `Bearer ${idToken}`,
+          "content-type": "application/json",
+        },
         body: JSON.stringify(payload),
       });
       const body: unknown = await response.json();
+
+      if (response.status === 401) {
+        const error = AuthenticationErrorResponseSchema.parse(body);
+        setStatus("error");
+        setMessage(error.message);
+        return;
+      }
 
       if (response.status === 400) {
         const error = ValidationErrorResponseSchema.parse(body);
@@ -82,8 +189,43 @@ export function OnboardingForm() {
           <p className="step-label">BƯỚC 01</p>
           <h2>Tạo hồ sơ học tập</h2>
         </div>
-        <span className="privacy-note">Không thu tên hoặc email</span>
+        <span className="privacy-note">Hồ sơ không lưu tên hoặc email</span>
       </div>
+
+      <div className={`auth-panel auth-panel--${authState}`}>
+        <div>
+          <strong>
+            {authState === "loading"
+              ? "Đang kiểm tra đăng nhập"
+              : authState === "signed-in"
+                ? "Đã xác thực bằng Firebase"
+                : authState === "error"
+                  ? "Firebase Auth chưa sẵn sàng"
+                  : "Cần đăng nhập để tiếp tục"}
+          </strong>
+          <p>Firebase quản lý danh tính; cơ sở dữ liệu học tập chỉ lưu mã người dùng xác thực.</p>
+        </div>
+        {authState === "signed-out" ? (
+          <button type="button" onClick={handleSignIn} disabled={authAction === "signing-in"}>
+            {authAction === "signing-in" ? "Đang đăng nhập..." : "Đăng nhập bằng Google"}
+          </button>
+        ) : null}
+        {authState === "signed-in" ? (
+          <button
+            className="button-secondary"
+            type="button"
+            onClick={handleSignOut}
+            disabled={authAction === "signing-out"}
+          >
+            {authAction === "signing-out" ? "Đang đăng xuất..." : "Đăng xuất"}
+          </button>
+        ) : null}
+      </div>
+      {authMessage ? (
+        <p className="form-message form-message--error" role="alert">
+          {authMessage}
+        </p>
+      ) : null}
 
       <div className="field-grid">
         <label>
@@ -155,8 +297,12 @@ export function OnboardingForm() {
       </fieldset>
 
       <div className="form-actions">
-        <button type="submit" disabled={status === "submitting"}>
-          {status === "submitting" ? "Đang lưu..." : "Tạo hồ sơ ẩn danh"}
+        <button type="submit" disabled={status === "submitting" || authState !== "signed-in"}>
+          {status === "submitting"
+            ? "Đang lưu..."
+            : authState === "signed-in"
+              ? "Tạo hồ sơ học tập"
+              : "Đăng nhập để tạo hồ sơ"}
         </button>
         {message ? (
           <p className={`form-message form-message--${status}`} role="status">

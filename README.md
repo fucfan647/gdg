@@ -14,19 +14,41 @@ duyệt và là cơ sở cho các bước triển khai tiếp theo.
 
 ## Chạy local
 
+Sao chép `apps/api/.env.example` thành `apps/api/.env` và
+`apps/web/.env.example` thành `apps/web/.env.local`. Các giá trị mẫu kết nối tới
+Firebase Authentication Emulator; không dùng `FIREBASE_AUTH_EMULATOR_HOST` trong
+production.
+
 ```bash
 pnpm install
 docker compose up -d postgres
-DATABASE_URL=postgresql://smart_education:smart_education@localhost:5432/smart_education pnpm --filter @smart-education/api db:migrate
-DATABASE_URL=postgresql://smart_education:smart_education@localhost:5432/smart_education pnpm dev
+pnpm --filter @smart-education/api db:migrate
 ```
+
+Chạy Auth Emulator ở terminal thứ nhất:
+
+```bash
+pnpm auth:emulator
+```
+
+Chạy ứng dụng ở terminal thứ hai:
+
+```bash
+pnpm dev
+```
+
+Khi dùng Firebase thật, thay các giá trị `NEXT_PUBLIC_FIREBASE_*`, đặt
+`FIREBASE_PROJECT_ID`, cấu hình Application Default Credentials cho API và bật
+Google trong Firebase Authentication > Sign-in method.
 
 - Web: http://localhost:3000
 - API health check: http://localhost:3001/health
-- Tạo hồ sơ ẩn danh: `POST http://localhost:3001/v1/students`
+- Tạo hồ sơ: `POST http://localhost:3001/v1/students` với header
+  `Authorization: Bearer <Firebase ID token>`
 
-Hồ sơ onboarding chỉ lưu dữ liệu học tập ẩn danh, không thu tên hoặc email. API đọc và
-cập nhật hồ sơ sẽ được thêm sau khi có lớp xác thực.
+Hồ sơ onboarding chỉ lưu dữ liệu học tập và Firebase UID, không lưu tên hoặc
+email. Firebase Authentication quản lý danh tính; API xác minh ID token trước khi
+ghi dữ liệu.
 
 ## Kiểm tra chất lượng
 

@@ -1,6 +1,7 @@
 import postgres from "postgres";
 
 import { buildApp } from "./app.js";
+import { createFirebaseAuthVerifier } from "./auth/firebase-auth.js";
 import { registerStudentRoutes } from "./students/student-routes.js";
 import { createPostgresStudentStore } from "./students/student-store.js";
 
@@ -9,10 +10,19 @@ if (!databaseUrl) {
   throw new Error("DATABASE_URL is required to start the API.");
 }
 
+const firebaseProjectId = process.env.FIREBASE_PROJECT_ID;
+if (!firebaseProjectId) {
+  throw new Error("FIREBASE_PROJECT_ID is required to start the API.");
+}
+
 const sql = postgres(databaseUrl);
 
 const app = buildApp({ logger: true });
-registerStudentRoutes(app, createPostgresStudentStore(sql));
+registerStudentRoutes(
+  app,
+  createPostgresStudentStore(sql),
+  createFirebaseAuthVerifier(firebaseProjectId),
+);
 app.addHook("onClose", async () => {
   await sql.end();
 });

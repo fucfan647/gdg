@@ -1,5 +1,6 @@
 export { type HealthResponse, HealthResponseSchema } from "./health.js";
 export {
+  AuthenticationErrorResponseSchema,
   AvailabilityWindowSchema,
   type CreateStudentRequest,
   CreateStudentRequestSchema,

@@ -8,12 +8,12 @@ import {
 import type { Sql } from "postgres";
 
 export interface StudentStore {
-  create(input: CreateStudentRequest): Promise<StudentProfile>;
+  create(authUserId: string, input: CreateStudentRequest): Promise<StudentProfile>;
 }
 
 export function createPostgresStudentStore(sql: Sql): StudentStore {
   return {
-    async create(input) {
+    async create(authUserId, input) {
       const studentId = `stu_${randomUUID()}`;
       const timestamp = new Date().toISOString();
       const targetTotalScore = input.admissions_goal.subject_goals.reduce(
@@ -25,6 +25,7 @@ export function createPostgresStudentStore(sql: Sql): StudentStore {
         await transaction`
           INSERT INTO students (
             id,
+            auth_user_id,
             grade,
             timezone,
             available_time_windows,
@@ -33,6 +34,7 @@ export function createPostgresStudentStore(sql: Sql): StudentStore {
             updated_at
           ) VALUES (
             ${studentId},
+            ${authUserId},
             ${input.grade},
             ${input.timezone},
             ${transaction.json(input.available_time_windows)},
