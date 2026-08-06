@@ -23,10 +23,15 @@ export const AvailabilityWindowSchema = z
     }
   });
 
-export const SleepWindowSchema = z.object({
-  start: TimeOfDaySchema,
-  end: TimeOfDaySchema,
-});
+export const SleepWindowSchema = z
+  .object({
+    start: TimeOfDaySchema,
+    end: TimeOfDaySchema,
+  })
+  .refine((window) => window.start !== window.end, {
+    path: ["end"],
+    message: "Giờ thức dậy phải khác giờ bắt đầu ngủ.",
+  });
 
 export const SubjectGoalSchema = z
   .object({

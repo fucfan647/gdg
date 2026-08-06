@@ -284,6 +284,119 @@ button:disabled {
   gap: 18px;
 }
 
+.daily-planner {
+  margin-top: 42px;
+  padding-top: 36px;
+  border-top: 1px solid #dce4ef;
+}
+
+.planner-heading,
+.plan-summary,
+.planner-actions {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.planner-heading {
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+
+.planner-heading .step-label {
+  margin-bottom: 8px;
+}
+
+.planner-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.planner-actions {
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+}
+
+.plan-result {
+  margin-top: 26px;
+}
+
+.plan-summary {
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  color: #42526a;
+}
+
+.plan-summary strong,
+.plan-summary span {
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: #eef4fb;
+}
+
+.plan-blocks {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-block {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 8px 18px;
+  padding: 16px;
+  border: 1px solid #dce4ef;
+  border-left: 5px solid #2b6cb0;
+  border-radius: 14px;
+  background: #f9fbfd;
+}
+
+.plan-block--low {
+  border-left-color: #4a9d72;
+}
+
+.plan-block--high {
+  border-left-color: #c05621;
+}
+
+.plan-block-time,
+.plan-block > div {
+  display: grid;
+  gap: 5px;
+}
+
+.plan-block p {
+  margin: 0;
+  color: #52647c;
+  line-height: 1.45;
+}
+
+.plan-block small {
+  color: #6b7c91;
+}
+
+.plan-outcome {
+  grid-column: 2;
+  font-size: 0.86rem;
+}
+
+.plan-assumptions {
+  margin-top: 18px;
+  padding: 15px 17px;
+  border-radius: 12px;
+  background: #fff8e7;
+  color: #655329;
+  font-size: 0.84rem;
+}
+
+.plan-assumptions ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
 @media (max-width: 960px) {
   main {
     grid-template-columns: 1fr;
@@ -305,7 +418,9 @@ button:disabled {
 
   .form-heading,
   .form-actions,
-  .auth-panel {
+  .auth-panel,
+  .planner-heading,
+  .planner-actions {
     align-items: stretch;
     flex-direction: column;
   }
@@ -316,7 +431,16 @@ button:disabled {
 
   .field-grid,
   .score-grid,
-  .availability-window {
+  .availability-window,
+  .planner-controls {
     grid-template-columns: 1fr;
+  }
+
+  .plan-block {
+    grid-template-columns: 1fr;
+  }
+
+  .plan-outcome {
+    grid-column: 1;
   }
 }

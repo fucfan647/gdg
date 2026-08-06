@@ -22,6 +22,8 @@ import {
 } from "firebase/auth";
 import { type FormEvent, useEffect, useState } from "react";
 
+import { DailyPlanner } from "./daily-planner";
+
 const subjects = [
   { code: "MATH", name: "Toán" },
   { code: "PHYSICS", name: "Vật lý" },
@@ -283,7 +285,7 @@ export function StudentProfileForm() {
   const availabilityWindows = profile?.available_time_windows ?? [{ start: "19:00", end: "22:00" }];
 
   return (
-    <form className="onboarding" onSubmit={handleSubmit}>
+    <section className="onboarding">
       <div className="form-heading">
         <div>
           <p className="step-label">HỒ SƠ HỌC TẬP</p>
@@ -334,7 +336,11 @@ export function StudentProfileForm() {
       ) : null}
 
       {showProfileFields ? (
-        <div className="profile-fields" key={profile?.updated_at ?? "new-profile"}>
+        <form
+          className="profile-fields"
+          key={profile?.updated_at ?? "new-profile"}
+          onSubmit={handleSubmit}
+        >
           <div className="field-grid">
             <label>
               Năm thi
@@ -457,7 +463,11 @@ export function StudentProfileForm() {
               </p>
             ) : null}
           </div>
-        </div>
+        </form>
+      ) : null}
+
+      {profile && user ? (
+        <DailyPlanner key={profile.updated_at} user={user} profile={profile} />
       ) : null}
 
       {profileState === "error" && message ? (
@@ -465,6 +475,6 @@ export function StudentProfileForm() {
           {message}
         </p>
       ) : null}
-    </form>
+    </section>
   );
 }

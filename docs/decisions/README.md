@@ -9,7 +9,7 @@ trong code không đồng nghĩa với việc lựa chọn đó đã được du
 - `Accepted`: đã được duyệt và là cơ sở cho các thay đổi tiếp theo.
 - `Superseded`: đã được thay thế bởi một ADR mới.
 
-## Các quyết định đang chờ duyệt
+## Danh sách quyết định
 
 | ADR | Nội dung | Trạng thái |
 | --- | --- | --- |
@@ -17,6 +17,7 @@ trong code không đồng nghĩa với việc lựa chọn đó đã được du
 | [0002](0002-operational-database.md) | Cơ sở dữ liệu vận hành cho MVP | Accepted |
 | [0003](0003-identity-and-data-boundary.md) | Xác thực và ranh giới dữ liệu | Accepted |
 | [0004](0004-mvp-learning-scope.md) | Phạm vi học tập của MVP | Accepted |
+| [0005](0005-deterministic-daily-planner.md) | Planner hằng ngày deterministic | Accepted |
 
 Các thay đổi tiếp theo phải tuân theo ADR ở trạng thái `Accepted`. Khi một quyết
 định cần thay đổi, tạo ADR thay thế thay vì sửa lại lịch sử quyết định.

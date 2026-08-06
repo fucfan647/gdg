@@ -68,6 +68,15 @@ describe("CreateStudentRequestSchema", () => {
     expect(result.success).toBe(false);
   });
 
+  it("rejects an identical sleep start and end", () => {
+    const result = CreateStudentRequestSchema.safeParse({
+      ...validRequest,
+      target_sleep_window: { start: "23:00", end: "23:00" },
+    });
+
+    expect(result.success).toBe(false);
+  });
+
   it("rejects a subject set outside the accepted A00 scope", () => {
     const result = CreateStudentRequestSchema.safeParse({
       ...validRequest,

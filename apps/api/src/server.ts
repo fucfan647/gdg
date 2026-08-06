@@ -2,6 +2,8 @@ import postgres from "postgres";
 
 import { buildApp } from "./app.js";
 import { createFirebaseAuthVerifier } from "./auth/firebase-auth.js";
+import { registerDailyPlanRoutes } from "./plans/daily-plan-routes.js";
+import { createPostgresDailyPlanStore } from "./plans/daily-plan-store.js";
 import { registerStudentRoutes } from "./students/student-routes.js";
 import { createPostgresStudentStore } from "./students/student-store.js";
 
@@ -16,13 +18,12 @@ if (!firebaseProjectId) {
 }
 
 const sql = postgres(databaseUrl);
+const authVerifier = createFirebaseAuthVerifier(firebaseProjectId);
+const studentStore = createPostgresStudentStore(sql);
 
-const app = buildApp({ logger: true });
-await registerStudentRoutes(
-  app,
-  createPostgresStudentStore(sql),
-  createFirebaseAuthVerifier(firebaseProjectId),
-);
+const app = await buildApp({ logger: true });
+await registerStudentRoutes(app, studentStore, authVerifier);
+await registerDailyPlanRoutes(app, studentStore, createPostgresDailyPlanStore(sql), authVerifier);
 app.addHook("onClose", async () => {
   await sql.end();
 });

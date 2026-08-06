@@ -47,6 +47,8 @@ Google trong Firebase Authentication > Sign-in method.
   `Authorization: Bearer <Firebase ID token>`
 - Lấy hồ sơ của tài khoản hiện tại: `GET http://localhost:3001/v1/students/me`
 - Cập nhật một phần hồ sơ: `PATCH http://localhost:3001/v1/students/me`
+- Tạo phiên bản kế hoạch ngày: `POST http://localhost:3001/v1/plans/daily`
+- Lấy kế hoạch hiện hành: `GET http://localhost:3001/v1/plans/daily?date=YYYY-MM-DD`
 
 Hồ sơ onboarding chỉ lưu dữ liệu học tập và Firebase UID, không lưu tên hoặc
 email. Firebase Authentication quản lý danh tính; API xác minh ID token trước khi
@@ -57,6 +59,11 @@ instance. Thay đổi thành công sinh `student.created` hoặc `student.update
 event trong cùng transaction PostgreSQL. Bộ giới hạn hiện dùng bộ nhớ của process;
 trước khi chạy nhiều Cloud Run instance cần chuyển sang shared store hoặc rate
 limiting ở edge.
+
+Planner v1 dùng thuật toán deterministic theo khoảng cách điểm hiện tại–mục tiêu,
+khung giờ rảnh và khung giờ ngủ. Kế hoạch có version; tạo lại cùng ngày giữ lịch
+sử và đưa phiên bản mới thành bản hiện hành. Planner chưa dùng Gemini, mastery,
+wellness hoặc topic taxonomy chưa được kiểm duyệt.
 
 ## Kiểm tra chất lượng
 
@@ -71,7 +78,7 @@ Khi PostgreSQL, Firebase Auth Emulator và API đang chạy, kiểm tra xuyên s
 đời hồ sơ bằng:
 
 ```bash
-pnpm --filter @smart-education/api smoke:profile
+pnpm --filter @smart-education/api smoke:foundation
 ```
 
 ## Cấu trúc

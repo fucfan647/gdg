@@ -68,7 +68,7 @@ function createStudentStore(overrides: Partial<StudentStore> = {}): StudentStore
 describe("POST /v1/students", () => {
   it("creates a validated pseudonymous student profile", async () => {
     const create = vi.fn(async () => studentProfile);
-    const app = buildApp();
+    const app = await buildApp();
     await registerStudentRoutes(app, createStudentStore({ create }), authVerifier);
 
     const response = await app.inject({
@@ -86,7 +86,7 @@ describe("POST /v1/students", () => {
 
   it("rejects invalid input before writing to the database", async () => {
     const create = vi.fn<StudentStore["create"]>();
-    const app = buildApp();
+    const app = await buildApp();
     await registerStudentRoutes(app, createStudentStore({ create }), authVerifier);
 
     const response = await app.inject({
@@ -104,7 +104,7 @@ describe("POST /v1/students", () => {
 
   it("rejects requests without a Firebase ID token", async () => {
     const create = vi.fn<StudentStore["create"]>();
-    const app = buildApp();
+    const app = await buildApp();
     await registerStudentRoutes(app, createStudentStore({ create }), authVerifier);
 
     const response = await app.inject({
@@ -126,7 +126,7 @@ describe("POST /v1/students", () => {
         throw new Error("invalid token");
       }),
     };
-    const app = buildApp();
+    const app = await buildApp();
     await registerStudentRoutes(app, createStudentStore({ create }), rejectToken);
 
     const response = await app.inject({
@@ -146,7 +146,7 @@ describe("POST /v1/students", () => {
     const create = vi.fn<StudentStore["create"]>(async () => {
       throw new StudentAlreadyExistsError();
     });
-    const app = buildApp();
+    const app = await buildApp();
     await registerStudentRoutes(app, createStudentStore({ create }), authVerifier);
 
     const response = await app.inject({
@@ -163,7 +163,7 @@ describe("POST /v1/students", () => {
 
   it("limits repeated onboarding requests from one IP", async () => {
     const create = vi.fn<StudentStore["create"]>();
-    const app = buildApp();
+    const app = await buildApp();
     await registerStudentRoutes(app, createStudentStore({ create }), authVerifier);
 
     for (let requestNumber = 0; requestNumber < 5; requestNumber += 1) {
@@ -192,7 +192,7 @@ describe("POST /v1/students", () => {
 describe("GET /v1/students/me", () => {
   it("returns the profile owned by the authenticated user", async () => {
     const getByAuthUserId = vi.fn(async () => studentProfile);
-    const app = buildApp();
+    const app = await buildApp();
     await registerStudentRoutes(app, createStudentStore({ getByAuthUserId }), authVerifier);
 
     const response = await app.inject({
@@ -209,7 +209,7 @@ describe("GET /v1/students/me", () => {
 
   it("returns not found when the authenticated user has no profile", async () => {
     const getByAuthUserId = vi.fn(async () => null);
-    const app = buildApp();
+    const app = await buildApp();
     await registerStudentRoutes(app, createStudentStore({ getByAuthUserId }), authVerifier);
 
     const response = await app.inject({
@@ -231,7 +231,7 @@ describe("PATCH /v1/students/me", () => {
       timezone: "Asia/Bangkok",
       updated_at: "2026-08-06T07:00:00.000Z",
     }));
-    const app = buildApp();
+    const app = await buildApp();
     await registerStudentRoutes(app, createStudentStore({ update }), authVerifier);
 
     const response = await app.inject({
@@ -251,7 +251,7 @@ describe("PATCH /v1/students/me", () => {
 
   it("rejects an empty update before writing to the database", async () => {
     const update = vi.fn<StudentStore["update"]>();
-    const app = buildApp();
+    const app = await buildApp();
     await registerStudentRoutes(app, createStudentStore({ update }), authVerifier);
 
     const response = await app.inject({
@@ -269,7 +269,7 @@ describe("PATCH /v1/students/me", () => {
 
   it("returns not found when the authenticated user has no profile", async () => {
     const update = vi.fn(async () => null);
-    const app = buildApp();
+    const app = await buildApp();
     await registerStudentRoutes(app, createStudentStore({ update }), authVerifier);
 
     const response = await app.inject({

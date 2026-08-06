@@ -5,7 +5,7 @@ import { buildApp } from "./app.js";
 
 describe("GET /health", () => {
   it("returns a contract-compliant health response", async () => {
-    const app = buildApp();
+    const app = await buildApp();
     const response = await app.inject({ method: "GET", url: "/health" });
     await app.close();
 

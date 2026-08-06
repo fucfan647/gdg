@@ -1,16 +1,14 @@
-import rateLimit from "@fastify/rate-limit";
 import {
-  AuthenticationErrorResponseSchema,
   CreateStudentRequestSchema,
-  RateLimitErrorResponseSchema,
   StudentProfileConflictErrorResponseSchema,
   StudentProfileNotFoundErrorResponseSchema,
   StudentProfileResponseSchema,
   UpdateStudentRequestSchema,
   ValidationErrorResponseSchema,
 } from "@smart-education/contracts";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 
+import { authenticateRequest } from "../auth/authenticate-request.js";
 import type { AuthVerifier } from "../auth/firebase-auth.js";
 import { StudentAlreadyExistsError, type StudentStore } from "./student-store.js";
 
@@ -19,44 +17,6 @@ export async function registerStudentRoutes(
   studentStore: StudentStore,
   authVerifier: AuthVerifier,
 ) {
-  await app.register(rateLimit, {
-    global: false,
-    errorResponseBuilder: () =>
-      RateLimitErrorResponseSchema.parse({
-        statusCode: 429,
-        error: "RATE_LIMITED",
-        message: "Quá nhiều yêu cầu. Hãy thử lại sau một phút.",
-      }),
-  });
-
-  async function authenticate(request: FastifyRequest, reply: FastifyReply) {
-    const authorization = request.headers.authorization;
-    const [scheme, idToken, extraPart] = authorization?.split(" ") ?? [];
-
-    if (scheme !== "Bearer" || !idToken || extraPart) {
-      reply.code(401).send(
-        AuthenticationErrorResponseSchema.parse({
-          error: "UNAUTHENTICATED",
-          message: "Yêu cầu cần Firebase ID token hợp lệ.",
-        }),
-      );
-      return null;
-    }
-
-    try {
-      const { userId } = await authVerifier.verifyIdToken(idToken);
-      return userId;
-    } catch {
-      reply.code(401).send(
-        AuthenticationErrorResponseSchema.parse({
-          error: "UNAUTHENTICATED",
-          message: "Firebase ID token không hợp lệ hoặc đã hết hạn.",
-        }),
-      );
-      return null;
-    }
-  }
-
   app.post(
     "/v1/students",
     {
@@ -68,7 +28,7 @@ export async function registerStudentRoutes(
       },
     },
     async (request, reply) => {
-      const authUserId = await authenticate(request, reply);
+      const authUserId = await authenticateRequest(request, reply, authVerifier);
       if (!authUserId) {
         return reply;
       }
@@ -105,7 +65,7 @@ export async function registerStudentRoutes(
   );
 
   app.get("/v1/students/me", async (request, reply) => {
-    const authUserId = await authenticate(request, reply);
+    const authUserId = await authenticateRequest(request, reply, authVerifier);
     if (!authUserId) {
       return reply;
     }
@@ -134,7 +94,7 @@ export async function registerStudentRoutes(
       },
     },
     async (request, reply) => {
-      const authUserId = await authenticate(request, reply);
+      const authUserId = await authenticateRequest(request, reply, authVerifier);
       if (!authUserId) {
         return reply;
       }

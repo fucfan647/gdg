@@ -1,3 +1,15 @@
+export {
+  type DailyPlan,
+  type DailyPlanBlock,
+  DailyPlanBlockSchema,
+  DailyPlanNotFoundErrorResponseSchema,
+  DailyPlanResponseSchema,
+  DailyPlanSchema,
+  type GenerateDailyPlanRequest,
+  GenerateDailyPlanRequestSchema,
+  GetDailyPlanQuerySchema,
+  PlanMethodSchema,
+} from "./daily-plan.js";
 export { type HealthResponse, HealthResponseSchema } from "./health.js";
 export {
   AuthenticationErrorResponseSchema,
