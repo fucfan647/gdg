@@ -48,41 +48,12 @@ export const SubjectGoalSchema = z
     }
   });
 
-export const CreateStudentRequestSchema = z
-  .object({
-    grade: z.literal(12),
-    timezone: z.string().refine(
-      (timezone) => {
-        try {
-          new Intl.DateTimeFormat("vi-VN", { timeZone: timezone }).format();
-          return true;
-        } catch {
-          return false;
-        }
-      },
-      { message: "Múi giờ IANA không hợp lệ." },
-    ),
-    available_time_windows: z.array(AvailabilityWindowSchema).min(1).max(4),
-    target_sleep_window: SleepWindowSchema,
-    admissions_goal: z.object({
-      exam_year: z.number().int().min(2025).max(2100),
-      subject_goals: z.array(SubjectGoalSchema).min(1).max(6),
-    }),
-  })
+const AvailableTimeWindowsSchema = z
+  .array(AvailabilityWindowSchema)
+  .min(1)
+  .max(4)
   .superRefine((profile, context) => {
-    const subjectCodes = new Set<string>();
-    for (const [index, goal] of profile.admissions_goal.subject_goals.entries()) {
-      if (subjectCodes.has(goal.subject_code)) {
-        context.addIssue({
-          code: "custom",
-          path: ["admissions_goal", "subject_goals", index, "subject_code"],
-          message: "Mỗi môn học chỉ được xuất hiện một lần.",
-        });
-      }
-      subjectCodes.add(goal.subject_code);
-    }
-
-    const sortedWindows = profile.available_time_windows
+    const sortedWindows = profile
       .map((window, index) => ({ ...window, index }))
       .sort((left, right) => timeToMinutes(left.start) - timeToMinutes(right.start));
 
@@ -99,6 +70,53 @@ export const CreateStudentRequestSchema = z
     }
   });
 
+const SubjectGoalsSchema = z
+  .array(SubjectGoalSchema)
+  .length(3, "MVP A00 yêu cầu đủ ba môn Toán, Vật lý và Hóa học.")
+  .superRefine((goals, context) => {
+    const subjectCodes = new Set<string>();
+    for (const [index, goal] of goals.entries()) {
+      if (subjectCodes.has(goal.subject_code)) {
+        context.addIssue({
+          code: "custom",
+          path: [index, "subject_code"],
+          message: "Mỗi môn học chỉ được xuất hiện một lần.",
+        });
+      }
+      subjectCodes.add(goal.subject_code);
+    }
+
+    for (const subjectCode of ["MATH", "PHYSICS", "CHEMISTRY"]) {
+      if (!subjectCodes.has(subjectCode)) {
+        context.addIssue({
+          code: "custom",
+          message: "MVP A00 chỉ hỗ trợ các mã môn MATH, PHYSICS và CHEMISTRY.",
+        });
+      }
+    }
+  });
+
+export const CreateStudentRequestSchema = z.object({
+  grade: z.literal(12),
+  timezone: z.string().refine(
+    (timezone) => {
+      try {
+        new Intl.DateTimeFormat("vi-VN", { timeZone: timezone }).format();
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    { message: "Múi giờ IANA không hợp lệ." },
+  ),
+  available_time_windows: AvailableTimeWindowsSchema,
+  target_sleep_window: SleepWindowSchema,
+  admissions_goal: z.object({
+    exam_year: z.number().int().min(2025).max(2100),
+    subject_goals: SubjectGoalsSchema,
+  }),
+});
+
 export const StudentProfileSchema = CreateStudentRequestSchema.safeExtend({
   student_id: z.string().regex(/^stu_[0-9a-f-]{36}$/),
   admissions_goal: CreateStudentRequestSchema.shape.admissions_goal.extend({
@@ -108,7 +126,18 @@ export const StudentProfileSchema = CreateStudentRequestSchema.safeExtend({
   updated_at: z.iso.datetime(),
 });
 
-export const CreateStudentResponseSchema = z.object({
+export const UpdateStudentRequestSchema = z
+  .object({
+    timezone: CreateStudentRequestSchema.shape.timezone.optional(),
+    available_time_windows: CreateStudentRequestSchema.shape.available_time_windows.optional(),
+    target_sleep_window: CreateStudentRequestSchema.shape.target_sleep_window.optional(),
+    admissions_goal: CreateStudentRequestSchema.shape.admissions_goal.optional(),
+  })
+  .refine((update) => Object.keys(update).length > 0, {
+    message: "Yêu cầu cập nhật phải có ít nhất một trường.",
+  });
+
+export const StudentProfileResponseSchema = z.object({
   student: StudentProfileSchema,
 });
 
@@ -133,5 +162,16 @@ export const RateLimitErrorResponseSchema = z.object({
   message: z.string(),
 });
 
+export const StudentProfileNotFoundErrorResponseSchema = z.object({
+  error: z.literal("PROFILE_NOT_FOUND"),
+  message: z.string(),
+});
+
+export const StudentProfileConflictErrorResponseSchema = z.object({
+  error: z.literal("PROFILE_ALREADY_EXISTS"),
+  message: z.string(),
+});
+
 export type CreateStudentRequest = z.infer<typeof CreateStudentRequestSchema>;
+export type UpdateStudentRequest = z.infer<typeof UpdateStudentRequestSchema>;
 export type StudentProfile = z.infer<typeof StudentProfileSchema>;

@@ -45,15 +45,18 @@ Google trong Firebase Authentication > Sign-in method.
 - API health check: http://localhost:3001/health
 - Tạo hồ sơ: `POST http://localhost:3001/v1/students` với header
   `Authorization: Bearer <Firebase ID token>`
+- Lấy hồ sơ của tài khoản hiện tại: `GET http://localhost:3001/v1/students/me`
+- Cập nhật một phần hồ sơ: `PATCH http://localhost:3001/v1/students/me`
 
 Hồ sơ onboarding chỉ lưu dữ liệu học tập và Firebase UID, không lưu tên hoặc
 email. Firebase Authentication quản lý danh tính; API xác minh ID token trước khi
-ghi dữ liệu.
+đọc hoặc ghi dữ liệu. Mỗi Firebase UID chỉ được sở hữu một hồ sơ học tập.
 
-Endpoint tạo hồ sơ giới hạn 5 yêu cầu/phút cho mỗi IP trên từng API instance.
-Mỗi hồ sơ được tạo thành công sinh một `student.created` audit event trong cùng
-transaction PostgreSQL. Bộ giới hạn hiện dùng bộ nhớ của process; trước khi chạy
-nhiều Cloud Run instance cần chuyển sang shared store hoặc rate limiting ở edge.
+Endpoint tạo và cập nhật hồ sơ giới hạn 5 yêu cầu/phút cho mỗi IP trên từng API
+instance. Thay đổi thành công sinh `student.created` hoặc `student.updated` audit
+event trong cùng transaction PostgreSQL. Bộ giới hạn hiện dùng bộ nhớ của process;
+trước khi chạy nhiều Cloud Run instance cần chuyển sang shared store hoặc rate
+limiting ở edge.
 
 ## Kiểm tra chất lượng
 
@@ -62,6 +65,13 @@ pnpm lint
 pnpm typecheck
 pnpm test
 pnpm build
+```
+
+Khi PostgreSQL, Firebase Auth Emulator và API đang chạy, kiểm tra xuyên suốt vòng
+đời hồ sơ bằng:
+
+```bash
+pnpm --filter @smart-education/api smoke:profile
 ```
 
 ## Cấu trúc

@@ -3,7 +3,7 @@
 import { HealthResponseSchema } from "@smart-education/contracts";
 import { useEffect, useState } from "react";
 
-import { OnboardingForm } from "./onboarding-form";
+import { StudentProfileForm } from "./student-profile-form";
 
 type ApiState = "checking" | "online" | "offline";
 
@@ -43,7 +43,7 @@ export default function Home() {
               : "mất kết nối"}
         </div>
       </section>
-      <OnboardingForm />
+      <StudentProfileForm />
     </main>
   );
 }

@@ -271,6 +271,19 @@ button:disabled {
   color: #a32323;
 }
 
+.profile-loading {
+  margin: 0;
+  color: #596a80;
+  font-size: 0.92rem;
+}
+
+.availability-window {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
 @media (max-width: 960px) {
   main {
     grid-template-columns: 1fr;
@@ -302,7 +315,8 @@ button:disabled {
   }
 
   .field-grid,
-  .score-grid {
+  .score-grid,
+  .availability-window {
     grid-template-columns: 1fr;
   }
 }
