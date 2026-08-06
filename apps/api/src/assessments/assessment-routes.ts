@@ -71,13 +71,24 @@ export async function registerAssessmentRoutes(
       }).format(new Date());
       const wellnessCheckIn = await wellnessStore.getForDate(authUserId, currentDate);
       if (wellnessCheckIn?.policy.risk_level === "URGENT") {
-        return reply.send(
-          PracticeAssessmentResponseSchema.parse({
-            retrieval_status: "WITHHELD_FOR_SAFETY",
-            selection_policy: "wellness-foundation-80-20-v1",
-            assessment: null,
-          }),
+        const response = PracticeAssessmentResponseSchema.parse({
+          retrieval_status: "WITHHELD_FOR_SAFETY",
+          selection_policy: "wellness-foundation-80-20-v1",
+          assessment: null,
+        });
+        request.log.warn(
+          {
+            event: "assessment.retrieval.completed",
+            request_id: request.id,
+            retrieval_set_id: null,
+            retrieval_status: response.retrieval_status,
+            selection_policy: response.selection_policy,
+            question_count: 0,
+            latency_ms: 0,
+          },
+          "Assessment retrieval withheld by safety policy.",
         );
+        return reply.send(response);
       }
       const foundationOnly = wellnessCheckIn?.policy.risk_level === "HIGH";
       const assessmentInput = foundationOnly
@@ -87,6 +98,7 @@ export async function registerAssessmentRoutes(
             difficulty_max: Math.min(parsedRequest.data.difficulty_max, 3),
           }
         : parsedRequest.data;
+      const retrievalStartedAt = Date.now();
       const result = await assessmentStore.createPractice(
         authUserId,
         assessmentInput,
@@ -102,6 +114,18 @@ export async function registerAssessmentRoutes(
       }
 
       const response = PracticeAssessmentResponseSchema.parse(result);
+      request.log.info(
+        {
+          event: "assessment.retrieval.completed",
+          request_id: request.id,
+          retrieval_set_id: response.assessment?.assessment_id ?? null,
+          retrieval_status: response.retrieval_status,
+          selection_policy: response.selection_policy,
+          question_count: response.assessment?.items.length ?? 0,
+          latency_ms: Date.now() - retrievalStartedAt,
+        },
+        "Assessment retrieval completed.",
+      );
       return reply.code(response.retrieval_status === "OK" ? 201 : 200).send(response);
     },
   );

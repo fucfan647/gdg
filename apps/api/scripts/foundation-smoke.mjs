@@ -169,6 +169,19 @@ const questionFixtures = [
   },
 ];
 
+const healthResponse = await fetch(`${apiUrl}/health`);
+const healthBody = await healthResponse.json();
+assert.equal(healthResponse.status, 200, JSON.stringify(healthBody));
+assert.equal(healthBody.status, "ok");
+assert.match(healthResponse.headers.get("x-request-id") ?? "", /^[0-9a-f-]{36}$/);
+
+const readinessResponse = await fetch(`${apiUrl}/ready`);
+const readinessBody = await readinessResponse.json();
+assert.equal(readinessResponse.status, 200, JSON.stringify(readinessBody));
+assert.equal(readinessBody.status, "ready");
+assert.equal(readinessBody.checks.database, "ok");
+assert.match(readinessResponse.headers.get("x-request-id") ?? "", /^[0-9a-f-]{36}$/);
+
 const email = `foundation-smoke-${randomUUID()}@example.test`;
 const password = "FoundationSmoke123!";
 const authResponse = await fetch(
@@ -874,6 +887,8 @@ await sql.end();
 
 console.log(
   JSON.stringify({
+    health: healthBody.status,
+    readiness: readinessBody.status,
     profile_create: createdProfile.status,
     profile_get: fetchedProfile.status,
     profile_duplicate: duplicateProfile.status,

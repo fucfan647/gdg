@@ -77,7 +77,18 @@ export {
   GetDailyPlanQuerySchema,
   PlanMethodSchema,
 } from "./daily-plan.js";
-export { type HealthResponse, HealthResponseSchema } from "./health.js";
+export {
+  type EvaluationMetric,
+  EvaluationMetricSchema,
+  type EvaluationReport,
+  EvaluationReportSchema,
+} from "./evaluation.js";
+export {
+  type HealthResponse,
+  HealthResponseSchema,
+  type ReadinessResponse,
+  ReadinessResponseSchema,
+} from "./health.js";
 export {
   GetMasteryQuerySchema,
   MasteryModelVersionSchema,

@@ -45,6 +45,7 @@ backend và có thể đổi stable model bằng `GEMINI_MODEL`; không tạo bi
 
 - Web: http://localhost:3000
 - API health check: http://localhost:3001/health
+- API readiness check: http://localhost:3001/ready
 - Tạo hồ sơ: `POST http://localhost:3001/v1/students` với header
   `Authorization: Bearer <Firebase ID token>`
 - Lấy hồ sơ của tài khoản hiện tại: `GET http://localhost:3001/v1/students/me`
@@ -121,6 +122,12 @@ tự hết hạn sau 14 ngày. HIGH đổi assessment thành foundation/review 8
 URGENT dừng lịch học, bài luyện lẫn lời khuyên AI. Không có số hotline hard-code
 khi chưa có nguồn đã xác minh. Chi tiết và các ngưỡng MVP ở ADR 0010.
 
+API tách liveness `/health` khỏi readiness `/ready`; readiness chỉ nhận traffic khi
+PostgreSQL hoạt động. Mỗi response có `x-request-id`. Structured log chỉ chứa route
+template và metadata vận hành, không chứa authorization, Firebase UID, request body
+hay tín hiệu wellness thô. Assessment, Gemini và safety escalation có event riêng
+để tạo log-based metrics ở bước triển khai GCP. Quyết định chi tiết ở ADR 0011.
+
 ## Kiểm tra chất lượng
 
 ```bash
@@ -128,7 +135,13 @@ pnpm lint
 pnpm typecheck
 pnpm test
 pnpm build
+pnpm evaluate:foundation
 ```
+
+`foundation-golden-v1` chạy offline 23 case deterministic cho ranh giới wellness,
+constraint planner, chống lộ đáp án assessment và semantic gate của Gemini. Đây là
+quality gate nền tảng; gold set RAG 300–500 câu và benchmark retrieval thuộc giai
+đoạn pilot sau khi có corpus/vector retrieval.
 
 Trong môi trường Docker cô lập có PostgreSQL, Firebase Auth Emulator, Gemini stub
 và API, kiểm tra xuyên suốt vòng đời hồ sơ, planner, assessment và advisor bằng:

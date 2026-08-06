@@ -92,6 +92,21 @@ export async function registerWellnessRoutes(
           }),
         );
       }
+      if (
+        outcome.kind === "created" &&
+        (outcome.checkIn.policy.risk_level === "HIGH" ||
+          outcome.checkIn.policy.risk_level === "URGENT")
+      ) {
+        request.log.warn(
+          {
+            event: "wellness.safety.escalated",
+            request_id: request.id,
+            risk_level: outcome.checkIn.policy.risk_level,
+            policy_version: outcome.checkIn.policy.policy_version,
+          },
+          "Wellness safety policy escalated.",
+        );
+      }
       return reply.code(outcome.kind === "created" ? 201 : 200).send(
         WellnessCheckInResponseSchema.parse({
           check_in: outcome.checkIn,

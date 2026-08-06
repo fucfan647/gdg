@@ -167,11 +167,23 @@ export async function registerAgentRoutes(
       }
 
       let generated: Awaited<ReturnType<AgentProvider["generateRecommendation"]>>;
+      const generationStartedAt = Date.now();
       try {
         generated = await provider.generateRecommendation(context);
         validateAgentRecommendation(generated.output, profile, plan, mastery);
       } catch (error) {
         if (error instanceof AgentInvalidOutputError) {
+          request.log.warn(
+            {
+              event: "agent.output.validation_failed",
+              request_id: request.id,
+              operation_request_id: parsedRequest.data.request_id,
+              plan_id: plan.plan_id,
+              prompt_version: "gemini-advisor-v1",
+              latency_ms: Date.now() - generationStartedAt,
+            },
+            "Agent output failed semantic validation.",
+          );
           return reply.code(502).send(
             AgentInvalidOutputErrorResponseSchema.parse({
               error: "AI_INVALID_OUTPUT",
@@ -180,6 +192,17 @@ export async function registerAgentRoutes(
           );
         }
         if (error instanceof AgentProviderError) {
+          request.log.warn(
+            {
+              event: "agent.provider.failed",
+              request_id: request.id,
+              operation_request_id: parsedRequest.data.request_id,
+              plan_id: plan.plan_id,
+              prompt_version: "gemini-advisor-v1",
+              latency_ms: Date.now() - generationStartedAt,
+            },
+            "Agent provider request failed.",
+          );
           return reply.code(502).send(
             AgentProviderErrorResponseSchema.parse({
               error: "AI_PROVIDER_ERROR",
@@ -219,6 +242,24 @@ export async function registerAgentRoutes(
           }),
         );
       }
+
+      request.log.info(
+        {
+          event: "agent.generation.completed",
+          request_id: request.id,
+          operation_request_id: parsedRequest.data.request_id,
+          plan_id: plan.plan_id,
+          prompt_version: "gemini-advisor-v1",
+          model_id: generated.modelId,
+          model_version: generated.modelVersion,
+          prompt_tokens: generated.tokenUsage.prompt_tokens,
+          candidate_tokens: generated.tokenUsage.candidate_tokens,
+          total_tokens: generated.tokenUsage.total_tokens,
+          latency_ms: Date.now() - generationStartedAt,
+          persistence_outcome: created.kind,
+        },
+        "Agent generation completed.",
+      );
 
       return reply.code(created.kind === "created" ? 201 : 200).send(
         AgentRecommendationResponseSchema.parse({

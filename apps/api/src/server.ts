@@ -12,6 +12,7 @@ import { registerContentRoutes } from "./content/content-routes.js";
 import { createPostgresContentStore } from "./content/content-store.js";
 import { registerMasteryRoutes } from "./mastery/mastery-routes.js";
 import { createPostgresMasteryStore } from "./mastery/mastery-store.js";
+import { registerReadinessRoutes } from "./operations/readiness-routes.js";
 import { registerDailyPlanRoutes } from "./plans/daily-plan-routes.js";
 import { createPostgresDailyPlanStore } from "./plans/daily-plan-store.js";
 import { registerStudentRoutes } from "./students/student-routes.js";
@@ -42,7 +43,17 @@ const authVerifier = createFirebaseAuthVerifier(firebaseProjectId);
 const studentStore = createPostgresStudentStore(sql);
 const wellnessStore = createPostgresWellnessStore(sql);
 
-const app = await buildApp({ logger: true });
+const app = await buildApp({
+  logger: {
+    redact: {
+      paths: ["req.headers.authorization", "request.headers.authorization"],
+      censor: "[REDACTED]",
+    },
+  },
+});
+await registerReadinessRoutes(app, async () => {
+  await sql`SELECT 1`;
+});
 await wellnessStore.purgeExpired();
 await registerStudentRoutes(app, studentStore, authVerifier);
 await registerWellnessRoutes(app, studentStore, wellnessStore, authVerifier);
