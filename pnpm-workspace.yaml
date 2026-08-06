@@ -3,9 +3,11 @@ packages:
   - packages/*
 allowBuilds:
   '@firebase/util': true
+  '@google/genai': true
   esbuild: true
   protobufjs: true
   re2: true
 minimumReleaseAgeExclude:
   - tsx@4.23.8
   - firebase-tools@15.26.0
+  - '@google/genai@2.16.0'

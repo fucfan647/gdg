@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { createServer } from "node:http";
 
 import { deleteApp, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
@@ -7,8 +8,66 @@ import postgres from "postgres";
 
 const apiUrl = process.env.SMOKE_API_URL ?? "http://127.0.0.1:3001";
 const authEmulatorUrl = process.env.SMOKE_AUTH_EMULATOR_URL ?? "http://127.0.0.1:9099";
+const geminiStubHost = process.env.SMOKE_GEMINI_STUB_HOST ?? "127.0.0.1";
 const databaseUrl = process.env.DATABASE_URL;
 assert.ok(databaseUrl, "DATABASE_URL is required for the isolated foundation smoke test.");
+
+let geminiRequestCount = 0;
+let geminiRequestPath = "";
+let geminiRequestBody;
+const geminiStub = createServer((request, response) => {
+  const chunks = [];
+  request.on("data", (chunk) => chunks.push(chunk));
+  request.on("end", () => {
+    geminiRequestCount += 1;
+    geminiRequestPath = request.url ?? "";
+    geminiRequestBody = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    const context = JSON.parse(geminiRequestBody.contents[0].parts[0].text);
+    const focusMastery = context.mastery[0];
+    const focusBlock = context.plan.blocks[0];
+    const output = {
+      focus_topics: [
+        {
+          subject_code: focusMastery.subject_code,
+          skill_id: focusMastery.skill_id,
+          priority_score: 0.91,
+          rationale: "Mastery hiện tại còn khoảng trống so với mục tiêu học tập.",
+          suggested_activity: "Bắt đầu bằng active recall rồi đối chiếu lỗi sau mỗi lượt.",
+          evidence_basis: "MASTERY",
+        },
+      ],
+      plan_commentary: [
+        {
+          block_id: focusBlock.block_id,
+          rationale: "Block hiện hành tạo cơ hội củng cố skill có evidence yếu.",
+          coaching_prompt: "Trước khi xem ghi chú, em nhớ được quy tắc nào liên quan?",
+        },
+      ],
+      tutor_message: "Ưu tiên độ chính xác ở skill yếu trước khi tăng tốc độ.",
+      assumptions: ["Mastery chỉ phản ánh các attempt đã được ghi nhận."],
+    };
+
+    response.writeHead(200, { "content-type": "application/json" });
+    response.end(
+      JSON.stringify({
+        candidates: [
+          {
+            content: { role: "model", parts: [{ text: JSON.stringify(output) }] },
+            finishReason: "STOP",
+          },
+        ],
+        modelVersion: "gemini-3.6-flash-smoke",
+        usageMetadata: {
+          promptTokenCount: 120,
+          candidatesTokenCount: 60,
+          totalTokenCount: 180,
+        },
+      }),
+    );
+  });
+});
+await new Promise((resolve) => geminiStub.listen(3102, geminiStubHost, resolve));
+geminiStub.unref();
 
 const sql = postgres(databaseUrl, { max: 1 });
 const questionFixtures = [
@@ -479,6 +538,57 @@ assert.deepEqual(
   [0.5, 0.62, 0.62],
 );
 
+const recommendationRequestId = randomUUID();
+const agentRecommendation = await request("POST", "/v1/agent/recommendations", {
+  request_id: recommendationRequestId,
+  date: "2026-08-07",
+  learning_goal: "Ưu tiên skill Toán đang yếu trong kế hoạch hôm nay.",
+});
+assert.equal(agentRecommendation.status, 201, JSON.stringify(agentRecommendation.body));
+assert.equal(agentRecommendation.body.replayed, false);
+assert.equal(agentRecommendation.body.recommendation.plan_id, secondPlan.body.plan.plan_id);
+assert.equal(agentRecommendation.body.recommendation.plan_version, 2);
+assert.equal(agentRecommendation.body.recommendation.model_version, "gemini-3.6-flash-smoke");
+assert.equal(agentRecommendation.body.recommendation.token_usage.total_tokens, 180);
+assert.equal(
+  agentRecommendation.body.recommendation.output.focus_topics[0].evidence_basis,
+  "MASTERY",
+);
+
+const replayedAgentRecommendation = await request("POST", "/v1/agent/recommendations", {
+  request_id: recommendationRequestId,
+  date: "2026-08-07",
+  learning_goal: "Ưu tiên skill Toán đang yếu trong kế hoạch hôm nay.",
+});
+assert.equal(
+  replayedAgentRecommendation.status,
+  200,
+  JSON.stringify(replayedAgentRecommendation.body),
+);
+assert.equal(replayedAgentRecommendation.body.replayed, true);
+assert.equal(
+  replayedAgentRecommendation.body.recommendation.recommendation_id,
+  agentRecommendation.body.recommendation.recommendation_id,
+);
+
+const conflictingAgentRecommendation = await request("POST", "/v1/agent/recommendations", {
+  request_id: recommendationRequestId,
+  date: "2026-08-07",
+  learning_goal: "Đổi mục tiêu nhưng cố tình dùng lại request ID.",
+});
+assert.equal(
+  conflictingAgentRecommendation.status,
+  409,
+  JSON.stringify(conflictingAgentRecommendation.body),
+);
+assert.equal(conflictingAgentRecommendation.body.error, "RECOMMENDATION_REQUEST_CONFLICT");
+assert.equal(geminiRequestCount, 1);
+assert.match(geminiRequestPath, /models\/gemini-3\.6-flash:generateContent/);
+assert.equal(geminiRequestBody.generationConfig.responseMimeType, "application/json");
+assert.equal(geminiRequestBody.contents[0].parts[0].text.includes("target_sleep_window"), false);
+assert.equal(geminiRequestBody.contents[0].parts[0].text.includes("available_time_windows"), false);
+assert.equal(geminiRequestBody.contents[0].parts[0].text.includes("student_id"), false);
+
 const replayedSubmission = await request(
   "POST",
   `/v1/assessments/${practiceAssessment.body.assessment.assessment_id}/submissions`,
@@ -532,7 +642,9 @@ const [assessmentCounts] = await sql`
     (SELECT COUNT(*) FROM audit_events WHERE actor_user_id = ${authBody.localId} AND event_type = 'content.draft_created') AS content_drafts,
     (SELECT COUNT(*) FROM audit_events WHERE actor_user_id = ${authBody.localId} AND event_type = 'content.review_submitted') AS content_submitted,
     (SELECT COUNT(*) FROM audit_events WHERE actor_user_id = ${authBody.localId} AND event_type = 'assessment.created') AS assessment_created,
-    (SELECT COUNT(*) FROM audit_events WHERE actor_user_id = ${authBody.localId} AND event_type = 'assessment.submitted') AS assessment_submitted
+    (SELECT COUNT(*) FROM audit_events WHERE actor_user_id = ${authBody.localId} AND event_type = 'assessment.submitted') AS assessment_submitted,
+    (SELECT COUNT(*) FROM agent_recommendations WHERE student_id = ${createdProfile.body.student.student_id}) AS agent_recommendations,
+    (SELECT COUNT(*) FROM audit_events WHERE actor_user_id = ${authBody.localId} AND event_type = 'agent.recommendation_created') AS agent_audits
 `;
 assert.equal(Number(assessmentCounts.attempts), 5);
 assert.equal(Number(assessmentCounts.learning_events), 5);
@@ -543,7 +655,12 @@ assert.equal(Number(assessmentCounts.content_drafts), 6);
 assert.equal(Number(assessmentCounts.content_submitted), 6);
 assert.equal(Number(assessmentCounts.assessment_created), 2);
 assert.equal(Number(assessmentCounts.assessment_submitted), 1);
+assert.equal(Number(assessmentCounts.agent_recommendations), 1);
+assert.equal(Number(assessmentCounts.agent_audits), 1);
 
+await new Promise((resolve, reject) =>
+  geminiStub.close((error) => (error ? reject(error) : resolve())),
+);
 await sql.end();
 
 console.log(
@@ -576,6 +693,11 @@ console.log(
     learning_events: Number(assessmentCounts.learning_events),
     mastery_states: Number(assessmentCounts.mastery_states),
     mastery_events: Number(assessmentCounts.mastery_events),
+    agent_create: agentRecommendation.status,
+    agent_replay: replayedAgentRecommendation.status,
+    agent_conflict: conflictingAgentRecommendation.status,
+    gemini_requests: geminiRequestCount,
+    agent_audits: Number(assessmentCounts.agent_audits),
     student_id: createdProfile.body.student.student_id,
   }),
 );

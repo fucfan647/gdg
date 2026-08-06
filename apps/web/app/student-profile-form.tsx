@@ -21,6 +21,7 @@ import {
   type User,
 } from "firebase/auth";
 import { type FormEvent, useEffect, useState } from "react";
+import { AgentAdvisor } from "./agent-advisor";
 import { ContentReviewerConsole } from "./content-reviewer-console";
 import { DailyPlanner } from "./daily-planner";
 import { PracticeAssessment } from "./practice-assessment";
@@ -470,6 +471,7 @@ export function StudentProfileForm() {
       {profile && user ? (
         <>
           <DailyPlanner key={profile.updated_at} user={user} profile={profile} />
+          <AgentAdvisor key={`agent-${profile.updated_at}`} user={user} profile={profile} />
           <PracticeAssessment user={user} />
         </>
       ) : null}

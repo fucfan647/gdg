@@ -1,4 +1,23 @@
 export {
+  type AgentFocusTopic,
+  AgentFocusTopicSchema,
+  AgentInvalidOutputErrorResponseSchema,
+  type AgentPlanCommentary,
+  AgentPlanCommentarySchema,
+  AgentProviderErrorResponseSchema,
+  type AgentRecommendation,
+  AgentRecommendationConflictErrorResponseSchema,
+  type AgentRecommendationOutput,
+  AgentRecommendationOutputJsonSchema,
+  AgentRecommendationOutputSchema,
+  type AgentRecommendationRequest,
+  AgentRecommendationRequestSchema,
+  AgentRecommendationResponseSchema,
+  AgentRecommendationSchema,
+  type AgentTokenUsage,
+  AgentTokenUsageSchema,
+} from "./agent-recommendation.js";
+export {
   AssessmentAttemptResultSchema,
   AssessmentConflictErrorResponseSchema,
   AssessmentIdParamsSchema,

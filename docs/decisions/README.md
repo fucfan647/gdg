@@ -21,6 +21,7 @@ trong code không đồng nghĩa với việc lựa chọn đó đã được du
 | [0006](0006-canonical-question-assessment.md) | Canonical question model và Assessment rule-first | Accepted |
 | [0007](0007-manual-content-review.md) | Ingestion thủ công và quality gate phát hành nội dung | Accepted |
 | [0008](0008-mastery-adaptive-retrieval.md) | Fractional Elo mastery và adaptive retrieval 70/20/10 | Accepted |
+| [0009](0009-gemini-advisory-orchestration.md) | Gemini làm lớp cố vấn có kiểm soát | Accepted |
 
 Các thay đổi tiếp theo phải tuân theo ADR ở trạng thái `Accepted`. Khi một quyết
 định cần thay đổi, tạo ADR thay thế thay vì sửa lại lịch sử quyết định.

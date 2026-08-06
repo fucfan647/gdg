@@ -39,7 +39,9 @@ pnpm dev
 
 Khi dùng Firebase thật, thay các giá trị `NEXT_PUBLIC_FIREBASE_*`, đặt
 `FIREBASE_PROJECT_ID`, cấu hình Application Default Credentials cho API và bật
-Google trong Firebase Authentication > Sign-in method.
+Google trong Firebase Authentication > Sign-in method. Đặt `GEMINI_API_KEY` ở
+backend và có thể đổi stable model bằng `GEMINI_MODEL`; không tạo biến
+`NEXT_PUBLIC_*` cho Gemini key.
 
 - Web: http://localhost:3000
 - API health check: http://localhost:3001/health
@@ -62,6 +64,8 @@ Google trong Firebase Authentication > Sign-in method.
   `POST http://localhost:3001/v1/content/question-revisions/:question_revision_id/review`
 - Xem mastery của tài khoản hiện tại: `GET http://localhost:3001/v1/mastery`
 - Lọc mastery theo môn: `GET http://localhost:3001/v1/mastery?subject_code=MATH`
+- Tạo khuyến nghị có kiểm soát từ kế hoạch hiện hành:
+  `POST http://localhost:3001/v1/agent/recommendations`
 
 Hồ sơ onboarding chỉ lưu dữ liệu học tập và Firebase UID, không lưu tên hoặc
 email. Firebase Authentication quản lý danh tính; API xác minh ID token trước khi
@@ -81,8 +85,8 @@ wellness hoặc topic taxonomy chưa được kiểm duyệt.
 Assessment v1 dùng canonical question model có revision và hỗ trợ đủ năm dạng câu
 trong blueprint. API chỉ phát revision `APPROVED`, giữ private solution ở bảng
 riêng và chỉ mở solution/rubric sau khi nộp. MCQ, Đúng/Sai và trả lời ngắn được
-chấm rule-first; tự luận và đọc hiểu chờ reviewer. Selection hiện là baseline lọc
-theo môn/dạng/độ khó và số lần đã làm, chưa phải adaptive RAG hay mastery. Kho
+chấm rule-first; tự luận và đọc hiểu chờ reviewer. Selection lọc theo môn/dạng/độ
+khó rồi áp dụng mastery policy 70/20/10. Kho
 production không có câu seed; khi chưa ingest nội dung đã duyệt, API trả
 `NO_VERIFIED_QUESTION` thay vì tạo câu hoặc nguồn giả.
 
@@ -100,6 +104,13 @@ policy `mastery-70-20-10-v1`: target skill yếu, review skill đã vững, expl
 chưa biết và công khai `BACKFILL` khi kho không đủ quota. Đây là adaptive metadata
 retrieval trên câu `APPROVED`; semantic/vector RAG và IRT chưa được triển khai.
 
+Gemini advisor dùng `@google/genai` ở backend để giải thích trọng tâm và đưa gợi ý
+cho các block của kế hoạch hiện hành. Gemini không được đổi lịch hoặc tạo nội dung
+học; JSON output phải qua Zod và semantic gate đối chiếu subject, skill, block.
+Snapshot gửi model không có danh tính hay dữ liệu giấc ngủ. `request_id` bảo đảm
+replay cùng context không gọi model lần nữa; model/prompt/plan version, token usage
+và audit event được lưu để truy vết. Chi tiết ở ADR 0009.
+
 ## Kiểm tra chất lượng
 
 ```bash
@@ -109,8 +120,8 @@ pnpm test
 pnpm build
 ```
 
-Trong môi trường Docker cô lập có PostgreSQL, Firebase Auth Emulator và API, kiểm
-tra xuyên suốt vòng đời hồ sơ, planner và assessment bằng:
+Trong môi trường Docker cô lập có PostgreSQL, Firebase Auth Emulator, Gemini stub
+và API, kiểm tra xuyên suốt vòng đời hồ sơ, planner, assessment và advisor bằng:
 
 ```bash
 pnpm --filter @smart-education/api smoke:foundation
