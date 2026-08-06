@@ -5,6 +5,7 @@ export {
   type CreateStudentRequest,
   CreateStudentRequestSchema,
   CreateStudentResponseSchema,
+  RateLimitErrorResponseSchema,
   SleepWindowSchema,
   type StudentProfile,
   StudentProfileSchema,

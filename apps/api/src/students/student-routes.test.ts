@@ -1,5 +1,6 @@
 import {
   CreateStudentResponseSchema,
+  RateLimitErrorResponseSchema,
   StudentProfileSchema,
   ValidationErrorResponseSchema,
 } from "@smart-education/contracts";
@@ -48,7 +49,7 @@ describe("POST /v1/students", () => {
     );
     const studentStore: StudentStore = { create };
     const app = buildApp();
-    registerStudentRoutes(app, studentStore, authVerifier);
+    await registerStudentRoutes(app, studentStore, authVerifier);
 
     const response = await app.inject({
       method: "POST",
@@ -66,7 +67,7 @@ describe("POST /v1/students", () => {
   it("rejects invalid input before writing to the database", async () => {
     const create = vi.fn<StudentStore["create"]>();
     const app = buildApp();
-    registerStudentRoutes(app, { create }, authVerifier);
+    await registerStudentRoutes(app, { create }, authVerifier);
 
     const response = await app.inject({
       method: "POST",
@@ -84,7 +85,7 @@ describe("POST /v1/students", () => {
   it("rejects requests without a Firebase ID token", async () => {
     const create = vi.fn<StudentStore["create"]>();
     const app = buildApp();
-    registerStudentRoutes(app, { create }, authVerifier);
+    await registerStudentRoutes(app, { create }, authVerifier);
 
     const response = await app.inject({
       method: "POST",
@@ -106,7 +107,7 @@ describe("POST /v1/students", () => {
       }),
     };
     const app = buildApp();
-    registerStudentRoutes(app, { create }, rejectToken);
+    await registerStudentRoutes(app, { create }, rejectToken);
 
     const response = await app.inject({
       method: "POST",
@@ -118,6 +119,33 @@ describe("POST /v1/students", () => {
 
     expect(response.statusCode).toBe(401);
     expect(response.json()).toMatchObject({ error: "UNAUTHENTICATED" });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("limits repeated onboarding requests from one IP", async () => {
+    const create = vi.fn<StudentStore["create"]>();
+    const app = buildApp();
+    await registerStudentRoutes(app, { create }, authVerifier);
+
+    for (let requestNumber = 0; requestNumber < 5; requestNumber += 1) {
+      const response = await app.inject({
+        method: "POST",
+        url: "/v1/students",
+        payload: requestBody,
+      });
+      expect(response.statusCode).toBe(401);
+    }
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/students",
+      payload: requestBody,
+    });
+    await app.close();
+
+    expect(response.statusCode).toBe(429);
+    expect(RateLimitErrorResponseSchema.parse(response.json()).error).toBe("RATE_LIMITED");
+    expect(response.headers["retry-after"]).toBeDefined();
     expect(create).not.toHaveBeenCalled();
   });
 });

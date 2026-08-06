@@ -127,5 +127,11 @@ export const AuthenticationErrorResponseSchema = z.object({
   message: z.string(),
 });
 
+export const RateLimitErrorResponseSchema = z.object({
+  statusCode: z.literal(429),
+  error: z.literal("RATE_LIMITED"),
+  message: z.string(),
+});
+
 export type CreateStudentRequest = z.infer<typeof CreateStudentRequestSchema>;
 export type StudentProfile = z.infer<typeof StudentProfileSchema>;

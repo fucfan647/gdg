@@ -50,6 +50,11 @@ Hồ sơ onboarding chỉ lưu dữ liệu học tập và Firebase UID, không 
 email. Firebase Authentication quản lý danh tính; API xác minh ID token trước khi
 ghi dữ liệu.
 
+Endpoint tạo hồ sơ giới hạn 5 yêu cầu/phút cho mỗi IP trên từng API instance.
+Mỗi hồ sơ được tạo thành công sinh một `student.created` audit event trong cùng
+transaction PostgreSQL. Bộ giới hạn hiện dùng bộ nhớ của process; trước khi chạy
+nhiều Cloud Run instance cần chuyển sang shared store hoặc rate limiting ở edge.
+
 ## Kiểm tra chất lượng
 
 ```bash

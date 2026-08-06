@@ -3,6 +3,7 @@
 import {
   AuthenticationErrorResponseSchema,
   CreateStudentResponseSchema,
+  RateLimitErrorResponseSchema,
   ValidationErrorResponseSchema,
 } from "@smart-education/contracts";
 import { getApps, initializeApp } from "firebase/app";
@@ -157,6 +158,13 @@ export function OnboardingForm() {
 
       if (response.status === 401) {
         const error = AuthenticationErrorResponseSchema.parse(body);
+        setStatus("error");
+        setMessage(error.message);
+        return;
+      }
+
+      if (response.status === 429) {
+        const error = RateLimitErrorResponseSchema.parse(body);
         setStatus("error");
         setMessage(error.message);
         return;

@@ -18,7 +18,7 @@ if (!firebaseProjectId) {
 const sql = postgres(databaseUrl);
 
 const app = buildApp({ logger: true });
-registerStudentRoutes(
+await registerStudentRoutes(
   app,
   createPostgresStudentStore(sql),
   createFirebaseAuthVerifier(firebaseProjectId),

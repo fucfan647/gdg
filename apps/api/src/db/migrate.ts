@@ -13,6 +13,7 @@ try {
   const migrationPaths = [
     fileURLToPath(new URL("../../migrations/001_student_profiles.sql", import.meta.url)),
     fileURLToPath(new URL("../../migrations/002_student_ownership.sql", import.meta.url)),
+    fileURLToPath(new URL("../../migrations/003_audit_events.sql", import.meta.url)),
   ];
 
   for (const migrationPath of migrationPaths) {

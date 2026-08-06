@@ -15,6 +15,7 @@ export function createPostgresStudentStore(sql: Sql): StudentStore {
   return {
     async create(authUserId, input) {
       const studentId = `stu_${randomUUID()}`;
+      const auditEventId = `aud_${randomUUID()}`;
       const timestamp = new Date().toISOString();
       const targetTotalScore = input.admissions_goal.subject_goals.reduce(
         (total, goal) => total + goal.target_score,
@@ -66,6 +67,24 @@ export function createPostgresStudentStore(sql: Sql): StudentStore {
             "current_score",
             "target_score",
           )}
+        `;
+
+        await transaction`
+          INSERT INTO audit_events (
+            id,
+            event_type,
+            actor_user_id,
+            resource_type,
+            resource_id,
+            occurred_at
+          ) VALUES (
+            ${auditEventId},
+            'student.created',
+            ${authUserId},
+            'student',
+            ${studentId},
+            ${timestamp}
+          )
         `;
       });
 
