@@ -134,7 +134,9 @@ export function PracticeAssessment({ user }: { user: User }) {
       setMessage(
         practice.assessment
           ? `Đã chọn ${practice.assessment.items.length} câu APPROVED. Đáp án đang được giữ kín.`
-          : "Chưa có câu hỏi APPROVED phù hợp bộ lọc. Hệ thống không tự bịa câu thay thế.",
+          : practice.retrieval_status === "WITHHELD_FOR_SAFETY"
+            ? "Bài luyện đang tạm dừng để ưu tiên an toàn. Hãy làm theo hướng dẫn trong check-in."
+            : "Chưa có câu hỏi APPROVED phù hợp bộ lọc. Hệ thống không tự bịa câu thay thế.",
       );
     } catch (error) {
       setAssessment(null);
@@ -271,7 +273,7 @@ export function PracticeAssessment({ user }: { user: User }) {
     <section className="practice-assessment" aria-labelledby="practice-assessment-title">
       <div className="planner-heading">
         <div>
-          <p className="step-label">BƯỚC 03</p>
+          <p className="step-label">BƯỚC 05</p>
           <h2 id="practice-assessment-title">Bài đánh giá luyện tập</h2>
         </div>
         <span className="privacy-note">Không lộ đáp án trước khi nộp</span>

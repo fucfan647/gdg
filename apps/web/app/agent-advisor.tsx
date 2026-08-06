@@ -12,6 +12,7 @@ import {
   type StudentProfile,
   StudentProfileNotFoundErrorResponseSchema,
   ValidationErrorResponseSchema,
+  WellnessSafetyGateErrorResponseSchema,
 } from "@smart-education/contracts";
 import type { User } from "firebase/auth";
 import { type FormEvent, useRef, useState } from "react";
@@ -86,7 +87,11 @@ export function AgentAdvisor({ user, profile }: { user: User; profile: StudentPr
         );
       }
       if (response.status === 409) {
-        throw new Error(AgentRecommendationConflictErrorResponseSchema.parse(body).message);
+        throw new Error(
+          (body as { error?: string }).error === "WITHHELD_FOR_SAFETY"
+            ? WellnessSafetyGateErrorResponseSchema.parse(body).message
+            : AgentRecommendationConflictErrorResponseSchema.parse(body).message,
+        );
       }
       if (response.status === 429) {
         throw new Error(RateLimitErrorResponseSchema.parse(body).message);
@@ -121,7 +126,7 @@ export function AgentAdvisor({ user, profile }: { user: User; profile: StudentPr
     <section className="agent-advisor" aria-labelledby="agent-advisor-title">
       <div className="planner-heading">
         <div>
-          <p className="step-label">BƯỚC 03</p>
+          <p className="step-label">BƯỚC 04</p>
           <h2 id="agent-advisor-title">Cố vấn học tập Gemini</h2>
         </div>
         <span className="privacy-note">Chỉ dữ liệu học thuật</span>

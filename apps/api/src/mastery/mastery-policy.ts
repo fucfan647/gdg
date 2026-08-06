@@ -49,16 +49,24 @@ export function updateFractionalEloMastery(
 export function selectAdaptiveCandidates<T extends AdaptiveCandidate>(
   candidates: T[],
   requestedCount: number,
+  mode: "STANDARD" | "FOUNDATION_ONLY" = "STANDARD",
 ): Array<T & { selectionBucket: SelectionBucket }> {
   const targetCount = Math.min(requestedCount, candidates.length);
   const reviewQuota = targetCount >= 3 ? Math.max(1, Math.round(targetCount * 0.2)) : 0;
-  const exploreQuota = targetCount >= 2 ? Math.max(1, Math.round(targetCount * 0.1)) : 0;
+  const exploreQuota =
+    mode === "FOUNDATION_ONLY"
+      ? 0
+      : targetCount >= 2
+        ? Math.max(1, Math.round(targetCount * 0.1))
+        : 0;
   const targetQuota = targetCount - reviewQuota - exploreQuota;
   const selected = new Map<string, T & { selectionBucket: SelectionBucket }>();
 
   const targetCandidates = candidates
-    .filter(
-      (candidate) => candidate.masteryProbability !== null && candidate.masteryProbability < 0.7,
+    .filter((candidate) =>
+      mode === "FOUNDATION_ONLY"
+        ? candidate.masteryProbability === null || candidate.masteryProbability < 0.7
+        : candidate.masteryProbability !== null && candidate.masteryProbability < 0.7,
     )
     .sort((left, right) => {
       const probabilityDifference =

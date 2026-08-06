@@ -33,7 +33,7 @@ export const DailyPlanBlockSchema = z
     expected_outcome: z.string().trim().min(1).max(240),
     intensity: z.enum(["LOW", "MEDIUM", "HIGH"]),
     break_after_minutes: z.number().int().min(0).max(30),
-    study_minutes: z.number().int().min(25).max(50),
+    study_minutes: z.number().int().min(15).max(50),
   })
   .superRefine((block, context) => {
     if (timeToMinutes(block.end_time) - timeToMinutes(block.start_time) !== block.study_minutes) {
@@ -57,7 +57,13 @@ export const DailyPlanSchema = z
     load_change_percent: z.number().int().min(-100).max(50),
     assumptions: z.array(z.string().trim().min(1).max(240)).max(5),
     blocks: z.array(DailyPlanBlockSchema).max(12),
-    algorithm_version: z.literal("deterministic-gap-v1"),
+    algorithm_version: z.enum(["deterministic-gap-v1", "deterministic-wellness-v2"]),
+    source_wellness_check_in_id: z
+      .string()
+      .regex(/^wci_[0-9a-f-]{36}$/)
+      .nullable()
+      .optional(),
+    wellness_policy_version: z.literal("wellness-rules-v1").nullable().optional(),
     source_profile_updated_at: z.iso.datetime(),
     created_at: z.iso.datetime(),
   })

@@ -1,4 +1,8 @@
-import { DailyPlanSchema, StudentProfileSchema } from "@smart-education/contracts";
+import {
+  DailyPlanSchema,
+  StudentProfileSchema,
+  WellnessCheckInSchema,
+} from "@smart-education/contracts";
 import { describe, expect, it } from "vitest";
 
 import { createDeterministicDailyPlan } from "./deterministic-planner.js";
@@ -36,6 +40,50 @@ const profile = StudentProfileSchema.parse({
   created_at: "2026-08-06T06:00:00.000Z",
   updated_at: "2026-08-06T06:00:00.000Z",
 });
+
+function wellnessCheckIn(riskLevel: "MEDIUM" | "HIGH" | "URGENT") {
+  return WellnessCheckInSchema.parse({
+    check_in_id: "wci_123e4567-e89b-12d3-a456-426614174000",
+    student_id: profile.student_id,
+    request_id: "123e4567-e89b-12d3-a456-426614174000",
+    date: "2026-08-07",
+    mood_1_5: 2,
+    stress_1_5: 4,
+    energy_1_5: 2,
+    sleep_hours: 5,
+    physical_symptoms_affect_learning: false,
+    missed_sessions_last_3d: 0,
+    planned_load_minutes_last_3d: 300,
+    actual_load_minutes_last_3d: 300,
+    immediate_safety_concern: riskLevel === "URGENT" ? "VIOLENCE_OR_UNSAFE" : "NONE",
+    consent_version: "wellness-consent-v1",
+    policy: {
+      risk_level: riskLevel,
+      plan_status:
+        riskLevel === "URGENT"
+          ? "URGENT_SAFETY"
+          : riskLevel === "HIGH"
+            ? "RECOVERY"
+            : "REDUCED_LOAD",
+      load_cap_percent: riskLevel === "URGENT" ? 0 : riskLevel === "HIGH" ? 50 : 80,
+      practice_access:
+        riskLevel === "URGENT"
+          ? "WITHHELD_FOR_SAFETY"
+          : riskLevel === "HIGH"
+            ? "FOUNDATION_ONLY"
+            : "STANDARD",
+      escalation_required: riskLevel === "URGENT",
+      reason_codes: riskLevel === "URGENT" ? ["IMMEDIATE_SAFETY_CONCERN"] : ["SLEEP_UNDER_6_HOURS"],
+      guidance_message: "Ưu tiên an toàn và phục hồi trước việc học.",
+      recommended_actions: ["Nghỉ và báo cho người lớn đáng tin cậy."],
+      follow_up_questions: [],
+      policy_version: "wellness-rules-v1",
+      evaluated_at: "2026-08-06T07:00:00.000Z",
+    },
+    created_at: "2026-08-06T07:00:00.000Z",
+    expires_at: "2026-08-20T07:00:00.000Z",
+  });
+}
 
 function parseDraft(draft: ReturnType<typeof createDeterministicDailyPlan>) {
   return DailyPlanSchema.parse({
@@ -128,5 +176,90 @@ describe("createDeterministicDailyPlan", () => {
 
     expect(plan.total_study_minutes).toBe(0);
     expect(plan.blocks).toEqual([]);
+  });
+
+  it("reduces MEDIUM plans by 20 percent and ends with light review", () => {
+    const plan = parseDraft(
+      createDeterministicDailyPlan(
+        profile,
+        { date: "2026-08-07", available_minutes: 150 },
+        wellnessCheckIn("MEDIUM"),
+      ),
+    );
+    expect(plan).toMatchObject({
+      plan_status: "REDUCED_LOAD",
+      total_study_minutes: 120,
+      load_change_percent: -20,
+    });
+    expect(plan.blocks.at(-1)?.method).toBe("LIGHT_REVIEW");
+  });
+
+  it("keeps a 20-minute MEDIUM review when the normal plan has only 25 minutes", () => {
+    const plan = parseDraft(
+      createDeterministicDailyPlan(
+        profile,
+        { date: "2026-08-07", available_minutes: 25 },
+        wellnessCheckIn("MEDIUM"),
+      ),
+    );
+    expect(plan).toMatchObject({
+      plan_status: "REDUCED_LOAD",
+      total_study_minutes: 20,
+      load_change_percent: -20,
+    });
+  });
+
+  it("turns a HIGH plan into low-intensity recovery work", () => {
+    const plan = parseDraft(
+      createDeterministicDailyPlan(
+        profile,
+        { date: "2026-08-07", available_minutes: 150 },
+        wellnessCheckIn("HIGH"),
+      ),
+    );
+    expect(plan).toMatchObject({
+      plan_status: "RECOVERY",
+      total_study_minutes: 75,
+      load_change_percent: -50,
+    });
+    expect(plan.blocks.every((block) => block.intensity === "LOW")).toBe(true);
+    expect(plan.blocks.every((block) => block.method === "LIGHT_REVIEW")).toBe(true);
+    expect(
+      plan.blocks.some((block) => block.study_minutes >= 15 && block.study_minutes <= 25),
+    ).toBe(true);
+  });
+
+  it("withholds every learning block for URGENT safety", () => {
+    const plan = parseDraft(
+      createDeterministicDailyPlan(
+        profile,
+        { date: "2026-08-07", available_minutes: 150 },
+        wellnessCheckIn("URGENT"),
+      ),
+    );
+    expect(plan).toMatchObject({
+      plan_status: "URGENT_SAFETY",
+      total_study_minutes: 0,
+      load_change_percent: -100,
+      blocks: [],
+    });
+  });
+
+  it("keeps every supported minute cap contract-valid under MEDIUM and HIGH policies", () => {
+    for (let availableMinutes = 25; availableMinutes <= 720; availableMinutes += 1) {
+      for (const riskLevel of ["MEDIUM", "HIGH"] as const) {
+        try {
+          parseDraft(
+            createDeterministicDailyPlan(
+              profile,
+              { date: "2026-08-07", available_minutes: availableMinutes },
+              wellnessCheckIn(riskLevel),
+            ),
+          );
+        } catch (error) {
+          throw new Error(`${riskLevel} ${availableMinutes} phút: ${String(error)}`);
+        }
+      }
+    }
   });
 });

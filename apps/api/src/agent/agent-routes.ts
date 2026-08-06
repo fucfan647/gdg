@@ -9,6 +9,7 @@ import {
   DailyPlanNotFoundErrorResponseSchema,
   StudentProfileNotFoundErrorResponseSchema,
   ValidationErrorResponseSchema,
+  WellnessSafetyGateErrorResponseSchema,
 } from "@smart-education/contracts";
 import type { FastifyInstance } from "fastify";
 
@@ -80,6 +81,15 @@ export async function registerAgentRoutes(
           DailyPlanNotFoundErrorResponseSchema.parse({
             error: "PLAN_NOT_FOUND",
             message: "Hãy tạo kế hoạch hiện hành cho ngày đã chọn trước khi dùng cố vấn AI.",
+          }),
+        );
+      }
+      if (plan.plan_status === "URGENT_SAFETY") {
+        return reply.code(409).send(
+          WellnessSafetyGateErrorResponseSchema.parse({
+            error: "WITHHELD_FOR_SAFETY",
+            message:
+              "Cố vấn AI tạm dừng vì check-in hiện tại cần ưu tiên an toàn và hỗ trợ từ người lớn đáng tin cậy.",
           }),
         );
       }

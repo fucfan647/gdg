@@ -102,3 +102,23 @@ export {
   UpdateStudentRequestSchema,
   ValidationErrorResponseSchema,
 } from "./student.js";
+export {
+  type CreateWellnessCheckInRequest,
+  CreateWellnessCheckInRequestSchema,
+  DeleteWellnessCheckInsResponseSchema,
+  ExportWellnessCheckInsResponseSchema,
+  GetWellnessCheckInQuerySchema,
+  ImmediateSafetyConcernSchema,
+  type WellnessCheckIn,
+  WellnessCheckInConflictErrorResponseSchema,
+  WellnessCheckInNotFoundErrorResponseSchema,
+  WellnessCheckInResponseSchema,
+  WellnessCheckInSchema,
+  WellnessConsentVersionSchema,
+  type WellnessPolicy,
+  WellnessPolicySchema,
+  WellnessPolicyVersionSchema,
+  WellnessReasonCodeSchema,
+  WellnessRiskLevelSchema,
+  WellnessSafetyGateErrorResponseSchema,
+} from "./wellness.js";

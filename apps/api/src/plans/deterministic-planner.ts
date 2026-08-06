@@ -3,6 +3,7 @@ import type {
   DailyPlanBlock,
   GenerateDailyPlanRequest,
   StudentProfile,
+  WellnessCheckIn,
 } from "@smart-education/contracts";
 
 export interface DailyPlanDraft {
@@ -14,6 +15,8 @@ export interface DailyPlanDraft {
   assumptions: string[];
   blocks: Array<Omit<DailyPlanBlock, "block_id">>;
   algorithm_version: DailyPlan["algorithm_version"];
+  source_wellness_check_in_id: string | null;
+  wellness_policy_version: "wellness-rules-v1" | null;
   source_profile_updated_at: string;
 }
 
@@ -55,7 +58,27 @@ function getMaximumSegmentAllocation(length: number, blockOffset: number, blocks
 export function createDeterministicDailyPlan(
   profile: StudentProfile,
   input: GenerateDailyPlanRequest,
+  wellnessCheckIn: WellnessCheckIn | null = null,
 ): DailyPlanDraft {
+  if (wellnessCheckIn?.policy.risk_level === "URGENT") {
+    return {
+      date: input.date,
+      timezone: profile.timezone,
+      plan_status: "URGENT_SAFETY",
+      total_study_minutes: 0,
+      load_change_percent: -100,
+      assumptions: [
+        "Tạm dừng toàn bộ lịch học vì check-in hiện tại cần ưu tiên an toàn.",
+        wellnessCheckIn.policy.guidance_message,
+      ],
+      blocks: [],
+      algorithm_version: "deterministic-wellness-v2",
+      source_wellness_check_in_id: wellnessCheckIn.check_in_id,
+      wellness_policy_version: wellnessCheckIn.policy.policy_version,
+      source_profile_updated_at: profile.updated_at,
+    };
+  }
+
   const sleepStart = timeToMinutes(profile.target_sleep_window.start);
   const sleepEnd = timeToMinutes(profile.target_sleep_window.end);
   const sleepSegments: StudySegment[] =
@@ -171,6 +194,54 @@ export function createDeterministicDailyPlan(
     }
   }
 
+  const baselineStudyMinutes = scheduledBlocks.reduce(
+    (total, block) => total + block.studyMinutes,
+    0,
+  );
+  const loadCapPercent = wellnessCheckIn?.policy.load_cap_percent ?? 100;
+  const cappedStudyMinutes = Math.floor((baselineStudyMinutes * loadCapPercent) / 100);
+  if (cappedStudyMinutes < baselineStudyMinutes) {
+    let blockCount = Math.min(
+      scheduledBlocks.length,
+      Math.floor(cappedStudyMinutes / 15),
+      Math.ceil(cappedStudyMinutes / 50),
+    );
+    if (
+      wellnessCheckIn?.policy.risk_level === "HIGH" &&
+      cappedStudyMinutes > 25 &&
+      scheduledBlocks.length > 1
+    ) {
+      blockCount = Math.min(
+        scheduledBlocks.length,
+        Math.floor(cappedStudyMinutes / 15),
+        Math.ceil(cappedStudyMinutes / 25),
+      );
+    }
+    const retainedBlocks = scheduledBlocks.slice(0, blockCount);
+    if (blockCount > 0) {
+      const baseBlockMinutes = Math.floor(cappedStudyMinutes / blockCount);
+      let extraMinutes = cappedStudyMinutes % blockCount;
+      for (const block of retainedBlocks) {
+        block.studyMinutes = baseBlockMinutes + (extraMinutes > 0 ? 1 : 0);
+        extraMinutes = Math.max(0, extraMinutes - 1);
+      }
+      for (const block of retainedBlocks) {
+        block.end = block.start + block.studyMinutes;
+      }
+      for (let index = 1; index < retainedBlocks.length; index += 1) {
+        const previousBlock = retainedBlocks[index - 1];
+        const block = retainedBlocks[index];
+        if (previousBlock && block) {
+          block.start = Math.max(block.start, previousBlock.end + previousBlock.breakAfterMinutes);
+          block.end = block.start + block.studyMinutes;
+        }
+      }
+      const finalRetainedBlock = retainedBlocks.at(-1);
+      if (finalRetainedBlock) finalRetainedBlock.breakAfterMinutes = 0;
+    }
+    scheduledBlocks.splice(0, scheduledBlocks.length, ...retainedBlocks);
+  }
+
   const totalStudyMinutes = scheduledBlocks.reduce((total, block) => total + block.studyMinutes, 0);
   const subjectPriorities = profile.admissions_goal.subject_goals.map((goal) => ({
     ...goal,
@@ -250,7 +321,10 @@ export function createDeterministicDailyPlan(
       selectedPriority.subject_code,
       (allocatedMinutes.get(selectedPriority.subject_code) ?? 0) + block.studyMinutes,
     );
-    const isReview = reviewBlockIndexes.has(index);
+    const isRecovery = wellnessCheckIn?.policy.risk_level === "HIGH";
+    const isReducedLoadReview =
+      wellnessCheckIn?.policy.risk_level === "MEDIUM" && index === scheduledBlocks.length - 1;
+    const isReview = isRecovery || isReducedLoadReview || reviewBlockIndexes.has(index);
     const priorityScore = selectedPriority.gap / maxGap;
 
     return {
@@ -261,20 +335,23 @@ export function createDeterministicDailyPlan(
       topic: isReview
         ? "Ôn lặp lại kiến thức đã học"
         : `Củng cố khoảng cách điểm ${selectedPriority.current_score.toFixed(1)} → ${selectedPriority.target_score.toFixed(1)}`,
-      activity: isReview
-        ? `Ôn nhẹ và ghi lỗi trọng tâm của ${selectedPriority.subject_name}`
-        : `Active recall phần kiến thức cần củng cố của ${selectedPriority.subject_name}`,
+      activity: isRecovery
+        ? `Ôn nhẹ một phần quen thuộc của ${selectedPriority.subject_name}, dừng khi thấy mệt`
+        : isReview
+          ? `Ôn nhẹ và ghi lỗi trọng tâm của ${selectedPriority.subject_name}`
+          : `Active recall phần kiến thức cần củng cố của ${selectedPriority.subject_name}`,
       method: isReview ? ("LIGHT_REVIEW" as const) : ("ACTIVE_RECALL" as const),
       expected_outcome: isReview
         ? "Ghi lại ít nhất 3 lỗi hoặc điểm chưa chắc để kiểm tra lại."
         : `Hoàn thành ${Math.max(5, Math.floor(block.studyMinutes / 5))} lượt active recall và đạt ít nhất 80% tự kiểm tra.`,
-      intensity: isReview
-        ? ("LOW" as const)
-        : priorityScore >= 0.67
-          ? ("HIGH" as const)
-          : priorityScore >= 0.34
-            ? ("MEDIUM" as const)
-            : ("LOW" as const),
+      intensity:
+        isRecovery || isReview
+          ? ("LOW" as const)
+          : priorityScore >= 0.67
+            ? ("HIGH" as const)
+            : priorityScore >= 0.34
+              ? ("MEDIUM" as const)
+              : ("LOW" as const),
       break_after_minutes: block.breakAfterMinutes,
       study_minutes: block.studyMinutes,
     };
@@ -293,16 +370,27 @@ export function createDeterministicDailyPlan(
   if (blocks.length === 0) {
     assumptions.push("Không có khung giờ hợp lệ tối thiểu 25 phút để tạo block học.");
   }
+  if (wellnessCheckIn?.policy.risk_level === "MEDIUM") {
+    assumptions.push("Đã giảm tải khoảng 20% và đổi block cuối thành ôn nhẹ theo check-in.");
+  }
+  if (wellnessCheckIn?.policy.risk_level === "HIGH") {
+    assumptions.push("Đã giới hạn 50% tải và chỉ giữ hoạt động ôn nhẹ để ưu tiên phục hồi.");
+  }
 
   return {
     date: input.date,
     timezone: profile.timezone,
-    plan_status: "NORMAL",
+    plan_status: wellnessCheckIn?.policy.plan_status ?? "NORMAL",
     total_study_minutes: totalStudyMinutes,
-    load_change_percent: 0,
+    load_change_percent:
+      baselineStudyMinutes === 0
+        ? 0
+        : Math.round((totalStudyMinutes / baselineStudyMinutes - 1) * 100),
     assumptions,
     blocks,
-    algorithm_version: "deterministic-gap-v1",
+    algorithm_version: "deterministic-wellness-v2",
+    source_wellness_check_in_id: wellnessCheckIn?.check_in_id ?? null,
+    wellness_policy_version: wellnessCheckIn?.policy.policy_version ?? null,
     source_profile_updated_at: profile.updated_at,
   };
 }

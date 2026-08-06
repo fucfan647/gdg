@@ -16,6 +16,8 @@ import { registerDailyPlanRoutes } from "./plans/daily-plan-routes.js";
 import { createPostgresDailyPlanStore } from "./plans/daily-plan-store.js";
 import { registerStudentRoutes } from "./students/student-routes.js";
 import { createPostgresStudentStore } from "./students/student-store.js";
+import { registerWellnessRoutes } from "./wellness/wellness-routes.js";
+import { createPostgresWellnessStore } from "./wellness/wellness-store.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
@@ -38,11 +40,26 @@ const geminiApiBaseUrl = process.env.GEMINI_API_BASE_URL;
 const sql = postgres(databaseUrl);
 const authVerifier = createFirebaseAuthVerifier(firebaseProjectId);
 const studentStore = createPostgresStudentStore(sql);
+const wellnessStore = createPostgresWellnessStore(sql);
 
 const app = await buildApp({ logger: true });
+await wellnessStore.purgeExpired();
 await registerStudentRoutes(app, studentStore, authVerifier);
-await registerDailyPlanRoutes(app, studentStore, createPostgresDailyPlanStore(sql), authVerifier);
-await registerAssessmentRoutes(app, studentStore, createPostgresAssessmentStore(sql), authVerifier);
+await registerWellnessRoutes(app, studentStore, wellnessStore, authVerifier);
+await registerDailyPlanRoutes(
+  app,
+  studentStore,
+  createPostgresDailyPlanStore(sql),
+  wellnessStore,
+  authVerifier,
+);
+await registerAssessmentRoutes(
+  app,
+  studentStore,
+  createPostgresAssessmentStore(sql),
+  wellnessStore,
+  authVerifier,
+);
 await registerContentRoutes(app, createPostgresContentStore(sql), authVerifier);
 await registerMasteryRoutes(app, createPostgresMasteryStore(sql), authVerifier);
 await registerAgentRoutes(
@@ -61,8 +78,19 @@ await registerAgentRoutes(
   authVerifier,
 );
 app.addHook("onClose", async () => {
+  clearInterval(wellnessPurgeInterval);
   await sql.end();
 });
+
+const wellnessPurgeInterval = setInterval(
+  () => {
+    void wellnessStore
+      .purgeExpired()
+      .catch((error) => app.log.error(error, "Không thể xóa wellness check-in đã hết hạn."));
+  },
+  60 * 60 * 1_000,
+);
+wellnessPurgeInterval.unref();
 
 const port = Number.parseInt(process.env.PORT ?? "3001", 10);
 

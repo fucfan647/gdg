@@ -11,6 +11,7 @@ import type { FastifyInstance } from "fastify";
 import { authenticateRequest } from "../auth/authenticate-request.js";
 import type { AuthVerifier } from "../auth/firebase-auth.js";
 import type { StudentStore } from "../students/student-store.js";
+import type { WellnessStore } from "../wellness/wellness-store.js";
 import type { DailyPlanStore } from "./daily-plan-store.js";
 import { createDeterministicDailyPlan } from "./deterministic-planner.js";
 
@@ -18,6 +19,7 @@ export async function registerDailyPlanRoutes(
   app: FastifyInstance,
   studentStore: StudentStore,
   dailyPlanStore: DailyPlanStore,
+  wellnessStore: WellnessStore,
   authVerifier: AuthVerifier,
 ) {
   app.post(
@@ -61,7 +63,11 @@ export async function registerDailyPlanRoutes(
 
       const plan = await dailyPlanStore.createCurrent(
         authUserId,
-        createDeterministicDailyPlan(profile, result.data),
+        createDeterministicDailyPlan(
+          profile,
+          result.data,
+          await wellnessStore.getForDate(authUserId, result.data.date),
+        ),
       );
       if (!plan) {
         return reply.code(404).send(

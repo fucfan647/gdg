@@ -23,6 +23,7 @@ export interface AssessmentStore {
   createPractice(
     authUserId: string,
     input: CreatePracticeAssessmentRequest,
+    mode?: "STANDARD" | "FOUNDATION_ONLY",
   ): Promise<PracticeAssessmentResponse | null>;
   submit(
     authUserId: string,
@@ -33,7 +34,7 @@ export interface AssessmentStore {
 
 export function createPostgresAssessmentStore(sql: Sql): AssessmentStore {
   return {
-    async createPractice(authUserId, input) {
+    async createPractice(authUserId, input, mode = "STANDARD") {
       return sql.begin(async (transaction) => {
         const [student] = await transaction`
           SELECT id
@@ -109,7 +110,8 @@ export function createPostgresAssessmentStore(sql: Sql): AssessmentStore {
         if (questionCandidates.length === 0) {
           return PracticeAssessmentResponseSchema.parse({
             retrieval_status: "NO_VERIFIED_QUESTION",
-            selection_policy: "mastery-70-20-10-v1",
+            selection_policy:
+              mode === "FOUNDATION_ONLY" ? "wellness-foundation-80-20-v1" : "mastery-70-20-10-v1",
             assessment: null,
           });
         }
@@ -143,6 +145,7 @@ export function createPostgresAssessmentStore(sql: Sql): AssessmentStore {
               : null,
           })),
           input.question_count,
+          mode,
         );
 
         const assessmentId = `asm_${randomUUID()}`;
@@ -154,7 +157,7 @@ export function createPostgresAssessmentStore(sql: Sql): AssessmentStore {
               : Math.round(question.masteryProbability * 100);
           let selectionReason: string;
           if (question.selectionBucket === "TARGET") {
-            selectionReason = `TARGET 70%: skill ${question.skillId} đang ở mastery ${masteryPercent}%; ưu tiên vá lỗ hổng bằng câu độ khó ${question.difficulty}.`;
+            selectionReason = `${mode === "FOUNDATION_ONLY" ? "FOUNDATION 80%" : "TARGET 70%"}: skill ${question.skillId} đang ở mastery ${masteryPercent}%; ưu tiên củng cố bằng câu độ khó ${question.difficulty}.`;
           } else if (question.selectionBucket === "REVIEW") {
             selectionReason = `REVIEW 20%: ôn giãn cách skill ${question.skillId} đang ở mastery ${masteryPercent}%; ưu tiên evidence cũ hơn.`;
           } else if (question.selectionBucket === "EXPLORE") {
@@ -203,7 +206,7 @@ export function createPostgresAssessmentStore(sql: Sql): AssessmentStore {
             ${student.id},
             'IN_PROGRESS',
             ${input.subject_code},
-            'mastery-70-20-10-v1',
+            ${mode === "FOUNDATION_ONLY" ? "wellness-foundation-80-20-v1" : "mastery-70-20-10-v1"},
             ${createdAt}
           )
         `;
@@ -250,7 +253,8 @@ export function createPostgresAssessmentStore(sql: Sql): AssessmentStore {
 
         return PracticeAssessmentResponseSchema.parse({
           retrieval_status: "OK",
-          selection_policy: "mastery-70-20-10-v1",
+          selection_policy:
+            mode === "FOUNDATION_ONLY" ? "wellness-foundation-80-20-v1" : "mastery-70-20-10-v1",
           assessment: {
             assessment_id: assessmentId,
             student_id: student.id,

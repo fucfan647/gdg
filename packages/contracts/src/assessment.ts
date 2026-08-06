@@ -14,6 +14,7 @@ export const QuestionTypeSchema = z.enum([
 export const AssessmentSelectionPolicySchema = z.enum([
   "approved-filtered-v1",
   "mastery-70-20-10-v1",
+  "wellness-foundation-80-20-v1",
 ]);
 
 const AssessmentItemIdSchema = z.string().regex(/^itm_[0-9a-f-]{36}$/);
@@ -125,7 +126,7 @@ export const PracticeAssessmentSchema = z
 
 export const PracticeAssessmentResponseSchema = z
   .object({
-    retrieval_status: z.enum(["OK", "NO_VERIFIED_QUESTION"]),
+    retrieval_status: z.enum(["OK", "NO_VERIFIED_QUESTION", "WITHHELD_FOR_SAFETY"]),
     selection_policy: AssessmentSelectionPolicySchema,
     assessment: PracticeAssessmentSchema.nullable(),
   })
@@ -138,7 +139,7 @@ export const PracticeAssessmentResponseSchema = z
         message: "assessment là bắt buộc khi retrieval_status là OK.",
       });
     }
-    if (response.retrieval_status === "NO_VERIFIED_QUESTION" && response.assessment) {
+    if (response.retrieval_status !== "OK" && response.assessment) {
       context.addIssue({
         code: "custom",
         path: ["assessment"],

@@ -134,10 +134,10 @@ export function DailyPlanner({ user, profile }: { user: User; profile: StudentPr
     <section className="daily-planner" aria-labelledby="daily-planner-title">
       <div className="planner-heading">
         <div>
-          <p className="step-label">BƯỚC 02</p>
+          <p className="step-label">BƯỚC 03</p>
           <h2 id="daily-planner-title">Kế hoạch học hằng ngày</h2>
         </div>
-        <span className="privacy-note">Deterministic v1</span>
+        <span className="privacy-note">Deterministic v2 · wellness-first</span>
       </div>
 
       <form className="planner-controls" onSubmit={handleGenerate}>
@@ -188,6 +188,8 @@ export function DailyPlanner({ user, profile }: { user: User; profile: StudentPr
             <strong>{plan.total_study_minutes} phút học</strong>
             <span>{plan.blocks.length} block</span>
             <span>Phiên bản {plan.version}</span>
+            <span>{plan.plan_status}</span>
+            {plan.load_change_percent < 0 ? <span>{plan.load_change_percent}% tải</span> : null}
           </div>
           <ol className="plan-blocks">
             {plan.blocks.map((block) => (

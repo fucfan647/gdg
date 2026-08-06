@@ -256,6 +256,40 @@ describe("POST /v1/agent/recommendations", () => {
     expect(agentProvider.generateRecommendation).not.toHaveBeenCalled();
   });
 
+  it("does not call Gemini when the current plan is gated for urgent safety", async () => {
+    const agentProvider = provider();
+    const store: AgentRecommendationStore = {
+      getByRequestId: vi.fn(),
+      create: vi.fn(),
+    };
+    const app = await buildApp();
+    await registerAgentRoutes(
+      app,
+      studentStore(),
+      planStore({
+        ...plan,
+        plan_status: "URGENT_SAFETY",
+        total_study_minutes: 0,
+        load_change_percent: -100,
+        blocks: [],
+      }),
+      masteryStore(),
+      store,
+      agentProvider,
+      authVerifier,
+    );
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/agent/recommendations",
+      headers: { authorization: "Bearer valid-token" },
+      payload: requestBody,
+    });
+    await app.close();
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({ error: "WITHHELD_FOR_SAFETY" });
+    expect(agentProvider.generateRecommendation).not.toHaveBeenCalled();
+  });
+
   it("rejects model output with an invented skill before persistence", async () => {
     const invalidOutput = AgentRecommendationOutputSchema.parse({
       ...output,

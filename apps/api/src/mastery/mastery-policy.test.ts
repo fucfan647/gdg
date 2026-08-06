@@ -95,4 +95,19 @@ describe("adaptive 70/20/10 selection", () => {
     expect(selected.filter((item) => item.selectionBucket === "EXPLORE")).toHaveLength(1);
     expect(selected.filter((item) => item.selectionBucket === "BACKFILL")).toHaveLength(4);
   });
+
+  it("uses 80 percent foundation, 20 percent review, and no explore under HIGH wellness", () => {
+    const selected = selectAdaptiveCandidates(
+      [
+        ...Array.from({ length: 8 }, (_, index) => candidate(index, 0.2 + index * 0.05)),
+        candidate(8, 0.8),
+        candidate(9, 0.9),
+      ],
+      10,
+      "FOUNDATION_ONLY",
+    );
+    expect(selected.filter((item) => item.selectionBucket === "TARGET")).toHaveLength(8);
+    expect(selected.filter((item) => item.selectionBucket === "REVIEW")).toHaveLength(2);
+    expect(selected.filter((item) => item.selectionBucket === "EXPLORE")).toHaveLength(0);
+  });
 });

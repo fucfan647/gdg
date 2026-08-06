@@ -25,6 +25,7 @@ import { AgentAdvisor } from "./agent-advisor";
 import { ContentReviewerConsole } from "./content-reviewer-console";
 import { DailyPlanner } from "./daily-planner";
 import { PracticeAssessment } from "./practice-assessment";
+import { WellnessCheckIn } from "./wellness-check-in";
 
 const subjects = [
   { code: "MATH", name: "Toán" },
@@ -470,6 +471,7 @@ export function StudentProfileForm() {
 
       {profile && user ? (
         <>
+          <WellnessCheckIn key={`wellness-${profile.updated_at}`} user={user} profile={profile} />
           <DailyPlanner key={profile.updated_at} user={user} profile={profile} />
           <AgentAdvisor key={`agent-${profile.updated_at}`} user={user} profile={profile} />
           <PracticeAssessment user={user} />

@@ -4,12 +4,14 @@ import {
   StudentProfileSchema,
   SubmitAssessmentResponseSchema,
   ValidationErrorResponseSchema,
+  WellnessCheckInSchema,
 } from "@smart-education/contracts";
 import { describe, expect, it, vi } from "vitest";
 
 import { buildApp } from "../app.js";
 import type { AuthVerifier } from "../auth/firebase-auth.js";
 import type { StudentStore } from "../students/student-store.js";
+import type { WellnessStore } from "../wellness/wellness-store.js";
 import { registerAssessmentRoutes } from "./assessment-routes.js";
 import type { AssessmentStore } from "./assessment-store.js";
 
@@ -136,6 +138,65 @@ function createAssessmentStore(overrides: Partial<AssessmentStore> = {}): Assess
   };
 }
 
+function createWellnessStore(riskLevel: "LOW" | "HIGH" | "URGENT" | null = null): WellnessStore {
+  const checkIn =
+    riskLevel === null
+      ? null
+      : WellnessCheckInSchema.parse({
+          check_in_id: "wci_123e4567-e89b-12d3-a456-426614174000",
+          student_id: profile.student_id,
+          request_id: "123e4567-e89b-12d3-a456-426614174000",
+          date: "2026-08-06",
+          mood_1_5: 3,
+          stress_1_5: 4,
+          energy_1_5: 2,
+          sleep_hours: 5,
+          physical_symptoms_affect_learning: false,
+          missed_sessions_last_3d: 0,
+          planned_load_minutes_last_3d: 300,
+          actual_load_minutes_last_3d: 300,
+          immediate_safety_concern: riskLevel === "URGENT" ? "VIOLENCE_OR_UNSAFE" : "NONE",
+          consent_version: "wellness-consent-v1",
+          policy: {
+            risk_level: riskLevel,
+            plan_status:
+              riskLevel === "URGENT"
+                ? "URGENT_SAFETY"
+                : riskLevel === "HIGH"
+                  ? "RECOVERY"
+                  : "NORMAL",
+            load_cap_percent: riskLevel === "URGENT" ? 0 : riskLevel === "HIGH" ? 50 : 100,
+            practice_access:
+              riskLevel === "URGENT"
+                ? "WITHHELD_FOR_SAFETY"
+                : riskLevel === "HIGH"
+                  ? "FOUNDATION_ONLY"
+                  : "STANDARD",
+            escalation_required: riskLevel === "URGENT",
+            reason_codes:
+              riskLevel === "URGENT"
+                ? ["IMMEDIATE_SAFETY_CONCERN"]
+                : riskLevel === "HIGH"
+                  ? ["SLEEP_UNDER_6_HOURS"]
+                  : [],
+            guidance_message: "Ưu tiên an toàn và phục hồi.",
+            recommended_actions: ["Nghỉ ngơi."],
+            follow_up_questions: [],
+            policy_version: "wellness-rules-v1",
+            evaluated_at: "2026-08-06T07:00:00.000Z",
+          },
+          created_at: "2026-08-06T07:00:00.000Z",
+          expires_at: "2026-08-20T07:00:00.000Z",
+        });
+  return {
+    create: vi.fn(),
+    getForDate: vi.fn(async () => checkIn),
+    listActive: vi.fn(),
+    deleteAll: vi.fn(),
+    purgeExpired: vi.fn(),
+  };
+}
+
 describe("POST /v1/assessments/practice", () => {
   it("creates a practice assessment without leaking private answers", async () => {
     const createPractice = vi.fn(async () => practice);
@@ -144,6 +205,7 @@ describe("POST /v1/assessments/practice", () => {
       app,
       createStudentStore(vi.fn(async () => profile)),
       createAssessmentStore({ createPractice }),
+      createWellnessStore(),
       authVerifier,
     );
 
@@ -161,6 +223,7 @@ describe("POST /v1/assessments/practice", () => {
     expect(createPractice).toHaveBeenCalledWith(
       "firebase-user-123",
       expect.objectContaining({ subject_code: "MATH", difficulty_min: 1, difficulty_max: 5 }),
+      "STANDARD",
     );
   });
 
@@ -175,6 +238,7 @@ describe("POST /v1/assessments/practice", () => {
       app,
       createStudentStore(vi.fn(async () => profile)),
       createAssessmentStore({ createPractice: vi.fn(async () => emptyResult) }),
+      createWellnessStore(),
       authVerifier,
     );
 
@@ -200,6 +264,7 @@ describe("POST /v1/assessments/practice", () => {
       app,
       createStudentStore(getByAuthUserId),
       createAssessmentStore(),
+      createWellnessStore(),
       authVerifier,
     );
 
@@ -223,6 +288,7 @@ describe("POST /v1/assessments/practice", () => {
       app,
       createStudentStore(vi.fn(async () => null)),
       createAssessmentStore({ createPractice }),
+      createWellnessStore(),
       authVerifier,
     );
 
@@ -236,6 +302,56 @@ describe("POST /v1/assessments/practice", () => {
 
     expect(response.statusCode).toBe(404);
     expect(response.json()).toMatchObject({ error: "PROFILE_NOT_FOUND" });
+    expect(createPractice).not.toHaveBeenCalled();
+  });
+
+  it("caps HIGH wellness practice to foundation questions at difficulty 3", async () => {
+    const createPractice = vi.fn(async () => practice);
+    const app = await buildApp();
+    await registerAssessmentRoutes(
+      app,
+      createStudentStore(vi.fn(async () => profile)),
+      createAssessmentStore({ createPractice }),
+      createWellnessStore("HIGH"),
+      authVerifier,
+    );
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/assessments/practice",
+      headers: { authorization: "Bearer valid-token" },
+      payload: { subject_code: "MATH", difficulty_min: 4, difficulty_max: 5 },
+    });
+    await app.close();
+    expect(response.statusCode).toBe(201);
+    expect(createPractice).toHaveBeenCalledWith(
+      "firebase-user-123",
+      expect.objectContaining({ difficulty_min: 3, difficulty_max: 3 }),
+      "FOUNDATION_ONLY",
+    );
+  });
+
+  it("withholds every practice question for URGENT wellness", async () => {
+    const createPractice = vi.fn(async () => practice);
+    const app = await buildApp();
+    await registerAssessmentRoutes(
+      app,
+      createStudentStore(vi.fn(async () => profile)),
+      createAssessmentStore({ createPractice }),
+      createWellnessStore("URGENT"),
+      authVerifier,
+    );
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/assessments/practice",
+      headers: { authorization: "Bearer valid-token" },
+      payload: { subject_code: "MATH" },
+    });
+    await app.close();
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      retrieval_status: "WITHHELD_FOR_SAFETY",
+      assessment: null,
+    });
     expect(createPractice).not.toHaveBeenCalled();
   });
 });
@@ -258,6 +374,7 @@ describe("POST /v1/assessments/:assessment_id/submissions", () => {
       app,
       createStudentStore(vi.fn(async () => profile)),
       createAssessmentStore(),
+      createWellnessStore(),
       authVerifier,
     );
 
@@ -286,6 +403,7 @@ describe("POST /v1/assessments/:assessment_id/submissions", () => {
           result: submissionResult,
         })),
       }),
+      createWellnessStore(),
       authVerifier,
     );
 
@@ -312,6 +430,7 @@ describe("POST /v1/assessments/:assessment_id/submissions", () => {
       createAssessmentStore({
         submit: vi.fn<AssessmentStore["submit"]>(async () => ({ kind })),
       }),
+      createWellnessStore(),
       authVerifier,
     );
 
@@ -338,6 +457,7 @@ describe("POST /v1/assessments/:assessment_id/submissions", () => {
           message: "Phải gửi đúng một câu trả lời cho mọi câu trong bài đánh giá.",
         })),
       }),
+      createWellnessStore(),
       authVerifier,
     );
 

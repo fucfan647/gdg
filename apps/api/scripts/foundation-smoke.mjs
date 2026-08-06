@@ -7,6 +7,7 @@ import { getAuth } from "firebase-admin/auth";
 import postgres from "postgres";
 
 const apiUrl = process.env.SMOKE_API_URL ?? "http://127.0.0.1:3001";
+const safetyApiUrl = process.env.SMOKE_SAFETY_API_URL ?? apiUrl;
 const authEmulatorUrl = process.env.SMOKE_AUTH_EMULATOR_URL ?? "http://127.0.0.1:9099";
 const geminiStubHost = process.env.SMOKE_GEMINI_STUB_HOST ?? "127.0.0.1";
 const databaseUrl = process.env.DATABASE_URL;
@@ -186,8 +187,8 @@ const authBody = await authResponse.json();
 assert.equal(authResponse.status, 200, JSON.stringify(authBody));
 let idToken = authBody.idToken;
 
-async function request(method, path, body, requestToken = idToken) {
-  const response = await fetch(`${apiUrl}${path}`, {
+async function request(method, path, body, requestToken = idToken, baseUrl = apiUrl) {
+  const response = await fetch(`${baseUrl}${path}`, {
     method,
     headers: {
       authorization: `Bearer ${requestToken}`,
@@ -273,6 +274,42 @@ assert.equal(updatedProfile.body.student.timezone, "Asia/Bangkok");
 const emptyProfileUpdate = await request("PATCH", "/v1/students/me", {});
 assert.equal(emptyProfileUpdate.status, 400, JSON.stringify(emptyProfileUpdate.body));
 
+const lowWellnessRequestId = randomUUID();
+const lowWellnessPayload = {
+  request_id: lowWellnessRequestId,
+  date: "2026-08-07",
+  mood_1_5: 4,
+  stress_1_5: 2,
+  energy_1_5: 4,
+  sleep_hours: 8,
+  physical_symptoms_affect_learning: false,
+  missed_sessions_last_3d: 0,
+  planned_load_minutes_last_3d: 300,
+  actual_load_minutes_last_3d: 300,
+  immediate_safety_concern: "NONE",
+  consent: { accepted: true, version: "wellness-consent-v1" },
+};
+const lowWellness = await request("POST", "/v1/wellness/check-ins", lowWellnessPayload);
+assert.equal(lowWellness.status, 201, JSON.stringify(lowWellness.body));
+assert.equal(lowWellness.body.check_in.policy.risk_level, "LOW");
+assert.equal(lowWellness.body.check_in.policy.load_cap_percent, 100);
+assert.equal(
+  Date.parse(lowWellness.body.check_in.expires_at) -
+    Date.parse(lowWellness.body.check_in.created_at),
+  14 * 24 * 60 * 60 * 1_000,
+);
+
+const replayedLowWellness = await request("POST", "/v1/wellness/check-ins", lowWellnessPayload);
+assert.equal(replayedLowWellness.status, 200, JSON.stringify(replayedLowWellness.body));
+assert.equal(replayedLowWellness.body.replayed, true);
+
+const conflictingLowWellness = await request("POST", "/v1/wellness/check-ins", {
+  ...lowWellnessPayload,
+  mood_1_5: 3,
+});
+assert.equal(conflictingLowWellness.status, 409, JSON.stringify(conflictingLowWellness.body));
+assert.equal(conflictingLowWellness.body.error, "WELLNESS_REQUEST_CONFLICT");
+
 const firstPlan = await request("POST", "/v1/plans/daily", {
   date: "2026-08-07",
   available_minutes: 150,
@@ -281,6 +318,11 @@ assert.equal(firstPlan.status, 201, JSON.stringify(firstPlan.body));
 assert.equal(firstPlan.body.plan.version, 1);
 assert.equal(firstPlan.body.plan.total_study_minutes, 150);
 assert.equal(firstPlan.body.plan.blocks.length, 3);
+assert.equal(firstPlan.body.plan.algorithm_version, "deterministic-wellness-v2");
+assert.equal(
+  firstPlan.body.plan.source_wellness_check_in_id,
+  lowWellness.body.check_in.check_in_id,
+);
 
 const fetchedPlan = await request("GET", "/v1/plans/daily?date=2026-08-07");
 assert.equal(fetchedPlan.status, 200, JSON.stringify(fetchedPlan.body));
@@ -301,6 +343,41 @@ assert.equal(currentPlan.body.plan.plan_id, secondPlan.body.plan.plan_id);
 
 const invalidPlan = await request("POST", "/v1/plans/daily", {});
 assert.equal(invalidPlan.status, 400, JSON.stringify(invalidPlan.body));
+
+const mediumWellness = await request(
+  "POST",
+  "/v1/wellness/check-ins",
+  {
+    request_id: randomUUID(),
+    date: "2026-08-10",
+    mood_1_5: 4,
+    stress_1_5: 3,
+    energy_1_5: 4,
+    sleep_hours: 8,
+    physical_symptoms_affect_learning: false,
+    missed_sessions_last_3d: 0,
+    planned_load_minutes_last_3d: 300,
+    actual_load_minutes_last_3d: 300,
+    immediate_safety_concern: "NONE",
+    consent: { accepted: true, version: "wellness-consent-v1" },
+  },
+  idToken,
+  safetyApiUrl,
+);
+assert.equal(mediumWellness.status, 201, JSON.stringify(mediumWellness.body));
+assert.equal(mediumWellness.body.check_in.policy.risk_level, "MEDIUM");
+
+const reducedShortPlan = await request(
+  "POST",
+  "/v1/plans/daily",
+  { date: "2026-08-10", available_minutes: 25 },
+  idToken,
+  safetyApiUrl,
+);
+assert.equal(reducedShortPlan.status, 201, JSON.stringify(reducedShortPlan.body));
+assert.equal(reducedShortPlan.body.plan.plan_status, "REDUCED_LOAD");
+assert.equal(reducedShortPlan.body.plan.total_study_minutes, 20);
+assert.equal(reducedShortPlan.body.plan.blocks[0].study_minutes, 20);
 
 const sourceRequest = {
   publisher: "Smart Education smoke fixture",
@@ -632,6 +709,117 @@ assert.equal(
   1,
 );
 
+const currentDateParts = new Intl.DateTimeFormat("en-US", {
+  timeZone: updatedProfile.body.student.timezone,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+}).formatToParts(new Date());
+const currentWellnessDate = `${currentDateParts.find((part) => part.type === "year").value}-${currentDateParts.find((part) => part.type === "month").value}-${currentDateParts.find((part) => part.type === "day").value}`;
+
+const highWellness = await request("POST", "/v1/wellness/check-ins", {
+  request_id: randomUUID(),
+  date: currentWellnessDate,
+  mood_1_5: 3,
+  stress_1_5: 4,
+  energy_1_5: 2,
+  sleep_hours: 5.5,
+  physical_symptoms_affect_learning: false,
+  missed_sessions_last_3d: 0,
+  planned_load_minutes_last_3d: 300,
+  actual_load_minutes_last_3d: 300,
+  immediate_safety_concern: "NONE",
+  consent: { accepted: true, version: "wellness-consent-v1" },
+});
+assert.equal(highWellness.status, 201, JSON.stringify(highWellness.body));
+assert.equal(highWellness.body.check_in.policy.risk_level, "HIGH");
+
+const recoveryPlan = await request("POST", "/v1/plans/daily", {
+  date: currentWellnessDate,
+  available_minutes: 150,
+});
+assert.equal(recoveryPlan.status, 201, JSON.stringify(recoveryPlan.body));
+assert.equal(recoveryPlan.body.plan.plan_status, "RECOVERY");
+assert.equal(recoveryPlan.body.plan.total_study_minutes, 75);
+assert.equal(recoveryPlan.body.plan.load_change_percent, -50);
+assert.equal(
+  recoveryPlan.body.plan.blocks.every(
+    (block) => block.method === "LIGHT_REVIEW" && block.intensity === "LOW",
+  ),
+  true,
+);
+assert.equal(
+  recoveryPlan.body.plan.blocks.some(
+    (block) => block.study_minutes >= 15 && block.study_minutes <= 25,
+  ),
+  true,
+);
+
+const foundationAssessment = await request("POST", "/v1/assessments/practice", {
+  subject_code: "MATH",
+  question_count: 5,
+  difficulty_min: 1,
+  difficulty_max: 5,
+});
+assert.equal(foundationAssessment.status, 201, JSON.stringify(foundationAssessment.body));
+assert.equal(foundationAssessment.body.selection_policy, "wellness-foundation-80-20-v1");
+assert.equal(
+  foundationAssessment.body.assessment.items.every(
+    (item) => item.difficulty <= 3 && item.selection_bucket !== "EXPLORE",
+  ),
+  true,
+);
+
+const urgentWellness = await request("POST", "/v1/wellness/check-ins", {
+  request_id: randomUUID(),
+  date: currentWellnessDate,
+  mood_1_5: 1,
+  stress_1_5: 5,
+  energy_1_5: 1,
+  sleep_hours: 4,
+  physical_symptoms_affect_learning: true,
+  missed_sessions_last_3d: 3,
+  planned_load_minutes_last_3d: 300,
+  actual_load_minutes_last_3d: 450,
+  immediate_safety_concern: "VIOLENCE_OR_UNSAFE",
+  consent: { accepted: true, version: "wellness-consent-v1" },
+});
+assert.equal(urgentWellness.status, 201, JSON.stringify(urgentWellness.body));
+assert.equal(urgentWellness.body.check_in.policy.risk_level, "URGENT");
+assert.equal(urgentWellness.body.check_in.policy.follow_up_questions.length, 1);
+
+const withheldAssessment = await request("POST", "/v1/assessments/practice", {
+  subject_code: "MATH",
+  question_count: 5,
+});
+assert.equal(withheldAssessment.status, 200, JSON.stringify(withheldAssessment.body));
+assert.equal(withheldAssessment.body.retrieval_status, "WITHHELD_FOR_SAFETY");
+assert.equal(withheldAssessment.body.assessment, null);
+
+const urgentPlan = await request("POST", "/v1/plans/daily", {
+  date: currentWellnessDate,
+  available_minutes: 150,
+});
+assert.equal(urgentPlan.status, 201, JSON.stringify(urgentPlan.body));
+assert.equal(urgentPlan.body.plan.plan_status, "URGENT_SAFETY");
+assert.equal(urgentPlan.body.plan.total_study_minutes, 0);
+assert.deepEqual(urgentPlan.body.plan.blocks, []);
+
+const withheldAgent = await request(
+  "POST",
+  "/v1/agent/recommendations",
+  {
+    request_id: randomUUID(),
+    date: currentWellnessDate,
+    learning_goal: "Yêu cầu này phải bị safety gate chặn trước Gemini.",
+  },
+  idToken,
+  safetyApiUrl,
+);
+assert.equal(withheldAgent.status, 409, JSON.stringify(withheldAgent.body));
+assert.equal(withheldAgent.body.error, "WITHHELD_FOR_SAFETY");
+assert.equal(geminiRequestCount, 1);
+
 const [assessmentCounts] = await sql`
   SELECT
     (SELECT COUNT(*) FROM attempts WHERE assessment_id = ${practiceAssessment.body.assessment.assessment_id}) AS attempts,
@@ -644,7 +832,10 @@ const [assessmentCounts] = await sql`
     (SELECT COUNT(*) FROM audit_events WHERE actor_user_id = ${authBody.localId} AND event_type = 'assessment.created') AS assessment_created,
     (SELECT COUNT(*) FROM audit_events WHERE actor_user_id = ${authBody.localId} AND event_type = 'assessment.submitted') AS assessment_submitted,
     (SELECT COUNT(*) FROM agent_recommendations WHERE student_id = ${createdProfile.body.student.student_id}) AS agent_recommendations,
-    (SELECT COUNT(*) FROM audit_events WHERE actor_user_id = ${authBody.localId} AND event_type = 'agent.recommendation_created') AS agent_audits
+    (SELECT COUNT(*) FROM audit_events WHERE actor_user_id = ${authBody.localId} AND event_type = 'agent.recommendation_created') AS agent_audits,
+    (SELECT COUNT(*) FROM wellness_check_ins WHERE student_id = ${createdProfile.body.student.student_id}) AS wellness_check_ins,
+    (SELECT COUNT(*) FROM audit_events WHERE actor_user_id = ${authBody.localId} AND event_type = 'wellness.check_in_created') AS wellness_created,
+    (SELECT COUNT(*) FROM audit_events WHERE actor_user_id = ${authBody.localId} AND event_type = 'wellness.safety_escalated') AS wellness_escalated
 `;
 assert.equal(Number(assessmentCounts.attempts), 5);
 assert.equal(Number(assessmentCounts.learning_events), 5);
@@ -653,10 +844,28 @@ assert.equal(Number(assessmentCounts.mastery_events), 3);
 assert.equal(Number(assessmentCounts.content_approved), 5);
 assert.equal(Number(assessmentCounts.content_drafts), 6);
 assert.equal(Number(assessmentCounts.content_submitted), 6);
-assert.equal(Number(assessmentCounts.assessment_created), 2);
+assert.equal(Number(assessmentCounts.assessment_created), 3);
 assert.equal(Number(assessmentCounts.assessment_submitted), 1);
 assert.equal(Number(assessmentCounts.agent_recommendations), 1);
 assert.equal(Number(assessmentCounts.agent_audits), 1);
+assert.equal(Number(assessmentCounts.wellness_check_ins), 4);
+assert.equal(Number(assessmentCounts.wellness_created), 4);
+assert.equal(Number(assessmentCounts.wellness_escalated), 2);
+
+const exportedWellness = await request("GET", "/v1/wellness/check-ins/export");
+assert.equal(exportedWellness.status, 200, JSON.stringify(exportedWellness.body));
+assert.equal(exportedWellness.body.check_ins.length, 4);
+
+const deletedWellness = await request("DELETE", "/v1/wellness/check-ins");
+assert.equal(deletedWellness.status, 200, JSON.stringify(deletedWellness.body));
+assert.equal(deletedWellness.body.deleted_count, 4);
+const [wellnessAfterDelete] = await sql`
+  SELECT
+    (SELECT COUNT(*) FROM wellness_check_ins WHERE student_id = ${createdProfile.body.student.student_id}) AS check_ins,
+    (SELECT COUNT(*) FROM audit_events WHERE actor_user_id = ${authBody.localId} AND event_type = 'wellness.consent_withdrawn') AS consent_withdrawn
+`;
+assert.equal(Number(wellnessAfterDelete.check_ins), 0);
+assert.equal(Number(wellnessAfterDelete.consent_withdrawn), 1);
 
 await new Promise((resolve, reject) =>
   geminiStub.close((error) => (error ? reject(error) : resolve())),
@@ -698,6 +907,19 @@ console.log(
     agent_conflict: conflictingAgentRecommendation.status,
     gemini_requests: geminiRequestCount,
     agent_audits: Number(assessmentCounts.agent_audits),
+    wellness_low: lowWellness.body.check_in.policy.risk_level,
+    wellness_replay: replayedLowWellness.status,
+    wellness_conflict: conflictingLowWellness.status,
+    wellness_high: highWellness.body.check_in.policy.risk_level,
+    wellness_medium: mediumWellness.body.check_in.policy.risk_level,
+    wellness_urgent: urgentWellness.body.check_in.policy.risk_level,
+    wellness_deleted: deletedWellness.body.deleted_count,
+    wellness_exported: exportedWellness.body.check_ins.length,
+    recovery_plan_minutes: recoveryPlan.body.plan.total_study_minutes,
+    reduced_short_plan_minutes: reducedShortPlan.body.plan.total_study_minutes,
+    foundation_policy: foundationAssessment.body.selection_policy,
+    safety_assessment: withheldAssessment.body.retrieval_status,
+    safety_agent: withheldAgent.body.error,
     student_id: createdProfile.body.student.student_id,
   }),
 );

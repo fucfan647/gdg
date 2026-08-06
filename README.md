@@ -49,6 +49,10 @@ backend và có thể đổi stable model bằng `GEMINI_MODEL`; không tạo bi
   `Authorization: Bearer <Firebase ID token>`
 - Lấy hồ sơ của tài khoản hiện tại: `GET http://localhost:3001/v1/students/me`
 - Cập nhật một phần hồ sơ: `PATCH http://localhost:3001/v1/students/me`
+- Tạo wellness check-in: `POST http://localhost:3001/v1/wellness/check-ins`
+- Lấy check-in theo ngày: `GET http://localhost:3001/v1/wellness/check-ins?date=YYYY-MM-DD`
+- Xuất các check-in còn hiệu lực: `GET http://localhost:3001/v1/wellness/check-ins/export`
+- Rút đồng ý và xóa check-in: `DELETE http://localhost:3001/v1/wellness/check-ins`
 - Tạo phiên bản kế hoạch ngày: `POST http://localhost:3001/v1/plans/daily`
 - Lấy kế hoạch hiện hành: `GET http://localhost:3001/v1/plans/daily?date=YYYY-MM-DD`
 - Tạo bài đánh giá từ câu hỏi đã duyệt: `POST http://localhost:3001/v1/assessments/practice`
@@ -77,10 +81,10 @@ event trong cùng transaction PostgreSQL. Bộ giới hạn hiện dùng bộ nh
 trước khi chạy nhiều Cloud Run instance cần chuyển sang shared store hoặc rate
 limiting ở edge.
 
-Planner v1 dùng thuật toán deterministic theo khoảng cách điểm hiện tại–mục tiêu,
-khung giờ rảnh và khung giờ ngủ. Kế hoạch có version; tạo lại cùng ngày giữ lịch
-sử và đưa phiên bản mới thành bản hiện hành. Planner chưa dùng Gemini, mastery,
-wellness hoặc topic taxonomy chưa được kiểm duyệt.
+Planner v2 dùng thuật toán deterministic theo khoảng cách điểm hiện tại–mục tiêu,
+khung giờ rảnh, khung giờ ngủ và wellness policy cùng ngày. MEDIUM giữ 80% tải,
+HIGH giữ tối đa 50% và chỉ ôn nhẹ, URGENT trả kế hoạch rỗng. Kế hoạch có version;
+tạo lại cùng ngày giữ lịch sử và lưu check-in/policy version dùng làm nguồn.
 
 Assessment v1 dùng canonical question model có revision và hỗ trợ đủ năm dạng câu
 trong blueprint. API chỉ phát revision `APPROVED`, giữ private solution ở bảng
@@ -110,6 +114,12 @@ học; JSON output phải qua Zod và semantic gate đối chiếu subject, skil
 Snapshot gửi model không có danh tính hay dữ liệu giấc ngủ. `request_id` bảo đảm
 replay cùng context không gọi model lần nữa; model/prompt/plan version, token usage
 và audit event được lưu để truy vết. Chi tiết ở ADR 0009.
+
+Wellness guardrail dùng `wellness-rules-v1` trước planner, assessment và Gemini.
+Input chỉ là tín hiệu có cấu trúc với consent rõ ràng, không có nhật ký tự do và
+tự hết hạn sau 14 ngày. HIGH đổi assessment thành foundation/review 80/20 và
+URGENT dừng lịch học, bài luyện lẫn lời khuyên AI. Không có số hotline hard-code
+khi chưa có nguồn đã xác minh. Chi tiết và các ngưỡng MVP ở ADR 0010.
 
 ## Kiểm tra chất lượng
 

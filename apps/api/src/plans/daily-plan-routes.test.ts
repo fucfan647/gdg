@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 import { buildApp } from "../app.js";
 import type { AuthVerifier } from "../auth/firebase-auth.js";
 import type { StudentStore } from "../students/student-store.js";
+import type { WellnessStore } from "../wellness/wellness-store.js";
 import { registerDailyPlanRoutes } from "./daily-plan-routes.js";
 import type { DailyPlanStore } from "./daily-plan-store.js";
 
@@ -114,6 +115,16 @@ function createDailyPlanStore(overrides: Partial<DailyPlanStore> = {}): DailyPla
   };
 }
 
+function createWellnessStore(): WellnessStore {
+  return {
+    create: vi.fn(),
+    getForDate: vi.fn(async () => null),
+    listActive: vi.fn(),
+    deleteAll: vi.fn(),
+    purgeExpired: vi.fn(),
+  };
+}
+
 describe("POST /v1/plans/daily", () => {
   it("creates a deterministic current plan for the authenticated student", async () => {
     const createCurrent = vi.fn(async () => plan);
@@ -122,6 +133,7 @@ describe("POST /v1/plans/daily", () => {
       app,
       createStudentStore(vi.fn(async () => profile)),
       createDailyPlanStore({ createCurrent }),
+      createWellnessStore(),
       authVerifier,
     );
 
@@ -137,7 +149,10 @@ describe("POST /v1/plans/daily", () => {
     expect(DailyPlanResponseSchema.parse(response.json()).plan.plan_id).toBe(plan.plan_id);
     expect(createCurrent).toHaveBeenCalledWith(
       "firebase-user-123",
-      expect.objectContaining({ date: "2026-08-07", algorithm_version: "deterministic-gap-v1" }),
+      expect.objectContaining({
+        date: "2026-08-07",
+        algorithm_version: "deterministic-wellness-v2",
+      }),
     );
   });
 
@@ -148,6 +163,7 @@ describe("POST /v1/plans/daily", () => {
       app,
       createStudentStore(getByAuthUserId),
       createDailyPlanStore(),
+      createWellnessStore(),
       authVerifier,
     );
 
@@ -171,6 +187,7 @@ describe("POST /v1/plans/daily", () => {
       app,
       createStudentStore(vi.fn(async () => null)),
       createDailyPlanStore({ createCurrent }),
+      createWellnessStore(),
       authVerifier,
     );
 
@@ -196,6 +213,7 @@ describe("GET /v1/plans/daily", () => {
       app,
       createStudentStore(vi.fn(async () => profile)),
       createDailyPlanStore({ getCurrent }),
+      createWellnessStore(),
       authVerifier,
     );
 
@@ -217,6 +235,7 @@ describe("GET /v1/plans/daily", () => {
       app,
       createStudentStore(vi.fn(async () => profile)),
       createDailyPlanStore({ getCurrent: vi.fn(async () => null) }),
+      createWellnessStore(),
       authVerifier,
     );
 

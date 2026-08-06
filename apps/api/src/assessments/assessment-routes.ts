@@ -14,12 +14,14 @@ import type { FastifyInstance } from "fastify";
 import { authenticateRequest } from "../auth/authenticate-request.js";
 import type { AuthVerifier } from "../auth/firebase-auth.js";
 import type { StudentStore } from "../students/student-store.js";
+import type { WellnessStore } from "../wellness/wellness-store.js";
 import type { AssessmentStore } from "./assessment-store.js";
 
 export async function registerAssessmentRoutes(
   app: FastifyInstance,
   studentStore: StudentStore,
   assessmentStore: AssessmentStore,
+  wellnessStore: WellnessStore,
   authVerifier: AuthVerifier,
 ) {
   app.post(
@@ -61,7 +63,35 @@ export async function registerAssessmentRoutes(
         );
       }
 
-      const result = await assessmentStore.createPractice(authUserId, parsedRequest.data);
+      const currentDate = new Intl.DateTimeFormat("en-CA", {
+        timeZone: profile.timezone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(new Date());
+      const wellnessCheckIn = await wellnessStore.getForDate(authUserId, currentDate);
+      if (wellnessCheckIn?.policy.risk_level === "URGENT") {
+        return reply.send(
+          PracticeAssessmentResponseSchema.parse({
+            retrieval_status: "WITHHELD_FOR_SAFETY",
+            selection_policy: "wellness-foundation-80-20-v1",
+            assessment: null,
+          }),
+        );
+      }
+      const foundationOnly = wellnessCheckIn?.policy.risk_level === "HIGH";
+      const assessmentInput = foundationOnly
+        ? {
+            ...parsedRequest.data,
+            difficulty_min: Math.min(parsedRequest.data.difficulty_min, 3),
+            difficulty_max: Math.min(parsedRequest.data.difficulty_max, 3),
+          }
+        : parsedRequest.data;
+      const result = await assessmentStore.createPractice(
+        authUserId,
+        assessmentInput,
+        foundationOnly ? "FOUNDATION_ONLY" : "STANDARD",
+      );
       if (!result) {
         return reply.code(404).send(
           StudentProfileNotFoundErrorResponseSchema.parse({

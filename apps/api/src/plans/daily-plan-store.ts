@@ -59,6 +59,8 @@ export function createPostgresDailyPlanStore(sql: Sql): DailyPlanStore {
             load_change_percent,
             assumptions,
             algorithm_version,
+            source_wellness_check_in_id,
+            wellness_policy_version,
             source_profile_updated_at,
             created_at
           ) VALUES (
@@ -73,6 +75,8 @@ export function createPostgresDailyPlanStore(sql: Sql): DailyPlanStore {
             ${draft.load_change_percent},
             ${transaction.json(draft.assumptions)},
             ${draft.algorithm_version},
+            ${draft.source_wellness_check_in_id},
+            ${draft.wellness_policy_version},
             ${draft.source_profile_updated_at},
             ${createdAt}
           )
@@ -157,6 +161,8 @@ export function createPostgresDailyPlanStore(sql: Sql): DailyPlanStore {
           daily_plans.load_change_percent,
           daily_plans.assumptions,
           daily_plans.algorithm_version,
+          daily_plans.source_wellness_check_in_id,
+          daily_plans.wellness_policy_version,
           daily_plans.source_profile_updated_at,
           daily_plans.created_at,
           COALESCE(
@@ -210,6 +216,8 @@ export function createPostgresDailyPlanStore(sql: Sql): DailyPlanStore {
           study_minutes: Number(block.study_minutes),
         })),
         algorithm_version: plan.algorithm_version,
+        source_wellness_check_in_id: plan.source_wellness_check_in_id,
+        wellness_policy_version: plan.wellness_policy_version,
         source_profile_updated_at: new Date(plan.source_profile_updated_at).toISOString(),
         created_at: new Date(plan.created_at).toISOString(),
       });
