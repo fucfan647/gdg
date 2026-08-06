@@ -3,6 +3,10 @@
 Monorepo cho nền tảng học tập thích ứng dành cho học sinh lớp 12, triển khai theo
 blueprint Google Cloud trong `Smart_Education_Agent_GCP_Blueprint.docx`.
 
+Các lựa chọn triển khai chưa được blueprint quy định được ghi tại
+[`docs/decisions`](docs/decisions/README.md). ADR ở trạng thái `Proposed` cần được
+chủ dự án duyệt trước khi phát triển tính năng phụ thuộc vào chúng.
+
 ## Yêu cầu
 
 - Node.js 20.9 trở lên
