@@ -402,7 +402,18 @@ const practiceAssessment = await request("POST", "/v1/assessments/practice", {
 });
 assert.equal(practiceAssessment.status, 201, JSON.stringify(practiceAssessment.body));
 assert.equal(practiceAssessment.body.retrieval_status, "OK");
+assert.equal(practiceAssessment.body.selection_policy, "mastery-70-20-10-v1");
 assert.equal(practiceAssessment.body.assessment.items.length, 5);
+assert.equal(
+  practiceAssessment.body.assessment.items.filter((item) => item.selection_bucket === "EXPLORE")
+    .length,
+  1,
+);
+assert.equal(
+  practiceAssessment.body.assessment.items.filter((item) => item.selection_bucket === "BACKFILL")
+    .length,
+  4,
+);
 const preSubmitBody = JSON.stringify(practiceAssessment.body);
 assert.equal(preSubmitBody.includes("answer_private"), false);
 assert.equal(preSubmitBody.includes("correct_option_index"), false);
@@ -455,6 +466,19 @@ assert.equal(assessmentSubmission.body.result.auto_max_score, 3);
 assert.equal(assessmentSubmission.body.result.pending_review_count, 2);
 assert.equal(assessmentSubmission.body.result.attempts.length, 5);
 
+const masteryAfterSubmit = await request("GET", "/v1/mastery?subject_code=MATH");
+assert.equal(masteryAfterSubmit.status, 200, JSON.stringify(masteryAfterSubmit.body));
+assert.equal(masteryAfterSubmit.body.model_version, "elo-fractional-v1");
+assert.equal(masteryAfterSubmit.body.items.length, 3);
+assert.deepEqual(
+  masteryAfterSubmit.body.items.map((item) => item.evidence_count),
+  [1, 1, 1],
+);
+assert.deepEqual(
+  masteryAfterSubmit.body.items.map((item) => item.probability).sort(),
+  [0.5, 0.62, 0.62],
+);
+
 const replayedSubmission = await request(
   "POST",
   `/v1/assessments/${practiceAssessment.body.assessment.assessment_id}/submissions`,
@@ -464,6 +488,9 @@ assert.equal(replayedSubmission.status, 200, JSON.stringify(replayedSubmission.b
 assert.equal(replayedSubmission.body.replayed, true);
 assert.deepEqual(replayedSubmission.body.result, assessmentSubmission.body.result);
 
+const masteryAfterReplay = await request("GET", "/v1/mastery?subject_code=MATH");
+assert.deepEqual(masteryAfterReplay.body, masteryAfterSubmit.body);
+
 const conflictingSubmission = await request(
   "POST",
   `/v1/assessments/${practiceAssessment.body.assessment.assessment_id}/submissions`,
@@ -471,10 +498,36 @@ const conflictingSubmission = await request(
 );
 assert.equal(conflictingSubmission.status, 409, JSON.stringify(conflictingSubmission.body));
 
+const adaptiveAssessment = await request("POST", "/v1/assessments/practice", {
+  subject_code: "MATH",
+  question_count: 5,
+  difficulty_min: 1,
+  difficulty_max: 5,
+});
+assert.equal(adaptiveAssessment.status, 201, JSON.stringify(adaptiveAssessment.body));
+assert.equal(adaptiveAssessment.body.selection_policy, "mastery-70-20-10-v1");
+assert.equal(
+  adaptiveAssessment.body.assessment.items.filter((item) => item.selection_bucket === "TARGET")
+    .length,
+  3,
+);
+assert.equal(
+  adaptiveAssessment.body.assessment.items.filter((item) => item.selection_bucket === "EXPLORE")
+    .length,
+  1,
+);
+assert.equal(
+  adaptiveAssessment.body.assessment.items.filter((item) => item.selection_bucket === "BACKFILL")
+    .length,
+  1,
+);
+
 const [assessmentCounts] = await sql`
   SELECT
     (SELECT COUNT(*) FROM attempts WHERE assessment_id = ${practiceAssessment.body.assessment.assessment_id}) AS attempts,
     (SELECT COUNT(*) FROM learning_events WHERE assessment_id = ${practiceAssessment.body.assessment.assessment_id}) AS learning_events,
+    (SELECT COUNT(*) FROM mastery_states WHERE student_id = ${createdProfile.body.student.student_id}) AS mastery_states,
+    (SELECT COUNT(*) FROM mastery_events WHERE student_id = ${createdProfile.body.student.student_id}) AS mastery_events,
     (SELECT COUNT(*) FROM content_events WHERE event_name = 'content.approved') AS content_approved,
     (SELECT COUNT(*) FROM audit_events WHERE actor_user_id = ${authBody.localId} AND event_type = 'content.draft_created') AS content_drafts,
     (SELECT COUNT(*) FROM audit_events WHERE actor_user_id = ${authBody.localId} AND event_type = 'content.review_submitted') AS content_submitted,
@@ -483,10 +536,12 @@ const [assessmentCounts] = await sql`
 `;
 assert.equal(Number(assessmentCounts.attempts), 5);
 assert.equal(Number(assessmentCounts.learning_events), 5);
+assert.equal(Number(assessmentCounts.mastery_states), 3);
+assert.equal(Number(assessmentCounts.mastery_events), 3);
 assert.equal(Number(assessmentCounts.content_approved), 5);
 assert.equal(Number(assessmentCounts.content_drafts), 6);
 assert.equal(Number(assessmentCounts.content_submitted), 6);
-assert.equal(Number(assessmentCounts.assessment_created), 1);
+assert.equal(Number(assessmentCounts.assessment_created), 2);
 assert.equal(Number(assessmentCounts.assessment_submitted), 1);
 
 await sql.end();
@@ -513,9 +568,14 @@ console.log(
     assessment_submit: assessmentSubmission.status,
     assessment_replay: replayedSubmission.status,
     assessment_conflict: conflictingSubmission.status,
+    adaptive_target_count: adaptiveAssessment.body.assessment.items.filter(
+      (item) => item.selection_bucket === "TARGET",
+    ).length,
     assessment_auto_score: assessmentSubmission.body.result.auto_score,
     assessment_pending_review: assessmentSubmission.body.result.pending_review_count,
     learning_events: Number(assessmentCounts.learning_events),
+    mastery_states: Number(assessmentCounts.mastery_states),
+    mastery_events: Number(assessmentCounts.mastery_events),
     student_id: createdProfile.body.student.student_id,
   }),
 );

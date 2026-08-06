@@ -11,6 +11,8 @@ import {
 } from "@smart-education/contracts";
 import type { Sql } from "postgres";
 
+import { selectAdaptiveCandidates, updateFractionalEloMastery } from "../mastery/mastery-policy.js";
+
 export type SubmitAssessmentOutcome =
   | { kind: "not_found" }
   | { kind: "conflict" }
@@ -47,7 +49,7 @@ export function createPostgresAssessmentStore(sql: Sql): AssessmentStore {
         const questionTypeFilter = input.question_types
           ? transaction`AND question_revisions.question_type = ANY(${input.question_types}::text[])`
           : transaction``;
-        const questions = await transaction`
+        const questionCandidates = await transaction`
           SELECT
             question_revisions.id AS question_revision_id,
             question_revisions.question_id,
@@ -66,6 +68,9 @@ export function createPostgresAssessmentStore(sql: Sql): AssessmentStore {
             question_sources.source_citation,
             question_contexts.content AS parent_context,
             primary_skill.skill_id,
+            mastery_states.probability AS mastery_probability,
+            mastery_states.uncertainty AS mastery_uncertainty,
+            mastery_states.last_seen_at,
             COALESCE(attempt_totals.attempt_count, 0) AS attempt_count
           FROM question_revisions
           JOIN question_sources
@@ -82,6 +87,9 @@ export function createPostgresAssessmentStore(sql: Sql): AssessmentStore {
           ) AS primary_skill ON true
           LEFT JOIN question_contexts
             ON question_contexts.id = question_revisions.parent_context_id
+          LEFT JOIN mastery_states
+            ON mastery_states.student_id = ${student.id}
+            AND mastery_states.skill_id = primary_skill.skill_id
           LEFT JOIN LATERAL (
             SELECT COUNT(*) AS attempt_count
             FROM attempts
@@ -95,46 +103,92 @@ export function createPostgresAssessmentStore(sql: Sql): AssessmentStore {
             AND question_revisions.subject_code = ${input.subject_code}
             AND question_revisions.difficulty BETWEEN ${input.difficulty_min} AND ${input.difficulty_max}
             ${questionTypeFilter}
-          ORDER BY
-            COALESCE(attempt_totals.attempt_count, 0),
-            question_revisions.difficulty,
-            question_revisions.question_id
-          LIMIT ${input.question_count}
+          ORDER BY question_revisions.question_id
         `;
 
-        if (questions.length === 0) {
+        if (questionCandidates.length === 0) {
           return PracticeAssessmentResponseSchema.parse({
             retrieval_status: "NO_VERIFIED_QUESTION",
-            selection_policy: "approved-filtered-v1",
+            selection_policy: "mastery-70-20-10-v1",
             assessment: null,
           });
         }
 
+        const questions = selectAdaptiveCandidates(
+          questionCandidates.map((question) => ({
+            questionRevisionId: question.question_revision_id as string,
+            questionId: question.question_id as string,
+            sourceId: question.source_id as string,
+            parentContext: question.parent_context as string | null,
+            subjectCode: question.subject_code as string,
+            subjectName: question.subject_name as string,
+            topic: question.topic as string,
+            questionType: question.question_type as string,
+            difficulty: Number(question.difficulty),
+            skillId: question.skill_id as string,
+            stem: question.stem as string,
+            options: question.options as string[],
+            statements: question.statements as string[],
+            answerFormat: question.answer_format as string,
+            estimatedMinutes: Number(question.estimated_minutes),
+            sourceCitation: question.source_citation as string,
+            explanationPreview: question.explanation_preview as string,
+            attemptCount: Number(question.attempt_count),
+            masteryProbability:
+              question.mastery_probability === null ? null : Number(question.mastery_probability),
+            masteryUncertainty:
+              question.mastery_uncertainty === null ? null : Number(question.mastery_uncertainty),
+            lastSeenAt: question.last_seen_at
+              ? new Date(question.last_seen_at).toISOString()
+              : null,
+          })),
+          input.question_count,
+        );
+
         const assessmentId = `asm_${randomUUID()}`;
         const createdAt = new Date().toISOString();
-        const items = questions.map((question, index) => ({
-          assessment_item_id: `itm_${randomUUID()}`,
-          question_revision_id: question.question_revision_id as string,
-          question_id: question.question_id,
-          source_id: question.source_id,
-          parent_context: question.parent_context,
-          subject_code: question.subject_code,
-          subject: question.subject_name,
-          topic: question.topic,
-          skill_id: question.skill_id,
-          question_type: question.question_type,
-          difficulty: Number(question.difficulty),
-          stem: question.stem,
-          options: question.options,
-          statements: question.statements,
-          answer_format: question.answer_format,
-          estimated_minutes: Number(question.estimated_minutes),
-          selection_reason: `Câu APPROVED môn ${question.subject_name}, độ khó ${question.difficulty}; khớp bộ lọc ${input.difficulty_min}–${input.difficulty_max}.`,
-          source_citation: question.source_citation,
-          explanation_preview: question.explanation_preview,
-          solution_available: true,
-          position: index + 1,
-        }));
+        const items = questions.map((question, index) => {
+          const masteryPercent =
+            question.masteryProbability === null
+              ? null
+              : Math.round(question.masteryProbability * 100);
+          let selectionReason: string;
+          if (question.selectionBucket === "TARGET") {
+            selectionReason = `TARGET 70%: skill ${question.skillId} đang ở mastery ${masteryPercent}%; ưu tiên vá lỗ hổng bằng câu độ khó ${question.difficulty}.`;
+          } else if (question.selectionBucket === "REVIEW") {
+            selectionReason = `REVIEW 20%: ôn giãn cách skill ${question.skillId} đang ở mastery ${masteryPercent}%; ưu tiên evidence cũ hơn.`;
+          } else if (question.selectionBucket === "EXPLORE") {
+            selectionReason = `EXPLORE 10%: skill ${question.skillId} chưa có evidence; dùng câu độ khó ${question.difficulty} để thăm dò.`;
+          } else {
+            selectionReason = `BACKFILL: quota thích ứng thiếu ứng viên; chọn câu APPROVED ít được làm hơn trong bộ lọc độ khó.`;
+          }
+
+          return {
+            assessment_item_id: `itm_${randomUUID()}`,
+            question_revision_id: question.questionRevisionId,
+            question_id: question.questionId,
+            source_id: question.sourceId,
+            parent_context: question.parentContext,
+            subject_code: question.subjectCode,
+            subject: question.subjectName,
+            topic: question.topic,
+            skill_id: question.skillId,
+            question_type: question.questionType,
+            difficulty: question.difficulty,
+            stem: question.stem,
+            options: question.options,
+            statements: question.statements,
+            answer_format: question.answerFormat,
+            estimated_minutes: question.estimatedMinutes,
+            selection_bucket: question.selectionBucket,
+            mastery_probability: question.masteryProbability,
+            selection_reason: selectionReason,
+            source_citation: question.sourceCitation,
+            explanation_preview: question.explanationPreview,
+            solution_available: true,
+            position: index + 1,
+          };
+        });
 
         await transaction`
           INSERT INTO assessments (
@@ -149,7 +203,7 @@ export function createPostgresAssessmentStore(sql: Sql): AssessmentStore {
             ${student.id},
             'IN_PROGRESS',
             ${input.subject_code},
-            'approved-filtered-v1',
+            'mastery-70-20-10-v1',
             ${createdAt}
           )
         `;
@@ -161,12 +215,16 @@ export function createPostgresAssessmentStore(sql: Sql): AssessmentStore {
               assessment_id,
               question_revision_id,
               position,
+              selection_bucket,
+              mastery_probability_snapshot,
               selection_reason
             ) VALUES (
               ${item.assessment_item_id},
               ${assessmentId},
               ${item.question_revision_id},
               ${item.position},
+              ${item.selection_bucket},
+              ${item.mastery_probability},
               ${item.selection_reason}
             )
           `;
@@ -192,7 +250,7 @@ export function createPostgresAssessmentStore(sql: Sql): AssessmentStore {
 
         return PracticeAssessmentResponseSchema.parse({
           retrieval_status: "OK",
-          selection_policy: "approved-filtered-v1",
+          selection_policy: "mastery-70-20-10-v1",
           assessment: {
             assessment_id: assessmentId,
             student_id: student.id,
@@ -485,6 +543,110 @@ export function createPostgresAssessmentStore(sql: Sql): AssessmentStore {
               ${submittedAt}
             )
           `;
+
+          if (attempt.score !== null) {
+            const skillLinks = await transaction`
+              SELECT
+                question_skills.skill_id,
+                question_skills.weight,
+                question_revisions.subject_code
+              FROM question_skills
+              JOIN question_revisions
+                ON question_revisions.id = question_skills.question_revision_id
+              WHERE question_skills.question_revision_id = ${attempt.question_revision_id}
+              ORDER BY question_skills.skill_id
+            `;
+            for (const skill of skillLinks) {
+              await transaction`
+                SELECT pg_advisory_xact_lock(
+                  hashtextextended(${`${assessment.student_id}:${skill.skill_id}`}, 0)
+                )
+              `;
+              const [currentMastery] = await transaction`
+                SELECT probability, uncertainty, evidence_count
+                FROM mastery_states
+                WHERE student_id = ${assessment.student_id}
+                  AND skill_id = ${skill.skill_id}
+                FOR UPDATE
+              `;
+              const update = updateFractionalEloMastery(
+                currentMastery
+                  ? {
+                      probability: Number(currentMastery.probability),
+                      uncertainty: Number(currentMastery.uncertainty),
+                      evidenceCount: Number(currentMastery.evidence_count),
+                    }
+                  : null,
+                attempt.score,
+                Number(skill.weight),
+              );
+
+              await transaction`
+                INSERT INTO mastery_states (
+                  student_id,
+                  skill_id,
+                  subject_code,
+                  probability,
+                  uncertainty,
+                  evidence_count,
+                  error_tags,
+                  last_seen_at,
+                  model_version,
+                  updated_at
+                ) VALUES (
+                  ${assessment.student_id},
+                  ${skill.skill_id},
+                  ${skill.subject_code},
+                  ${update.probability},
+                  ${update.uncertainty},
+                  ${update.evidenceCount},
+                  ${transaction.json([])},
+                  ${submittedAt},
+                  'elo-fractional-v1',
+                  ${submittedAt}
+                )
+                ON CONFLICT (student_id, skill_id) DO UPDATE SET
+                  subject_code = EXCLUDED.subject_code,
+                  probability = EXCLUDED.probability,
+                  uncertainty = EXCLUDED.uncertainty,
+                  evidence_count = EXCLUDED.evidence_count,
+                  last_seen_at = EXCLUDED.last_seen_at,
+                  model_version = EXCLUDED.model_version,
+                  updated_at = EXCLUDED.updated_at
+              `;
+              await transaction`
+                INSERT INTO mastery_events (
+                  id,
+                  event_name,
+                  student_id,
+                  skill_id,
+                  attempt_id,
+                  previous_probability,
+                  new_probability,
+                  evidence_score,
+                  payload,
+                  model_version,
+                  occurred_at
+                ) VALUES (
+                  ${`mst_${randomUUID()}`},
+                  'mastery.updated',
+                  ${assessment.student_id},
+                  ${skill.skill_id},
+                  ${attempt.attempt_id},
+                  ${update.previousProbability},
+                  ${update.probability},
+                  ${attempt.score},
+                  ${transaction.json({
+                    assessment_id: assessmentId,
+                    question_revision_id: attempt.question_revision_id,
+                    skill_weight: Number(skill.weight),
+                  })},
+                  'elo-fractional-v1',
+                  ${submittedAt}
+                )
+              `;
+            }
+          }
         }
 
         await transaction`

@@ -6,6 +6,8 @@ import { createPostgresAssessmentStore } from "./assessments/assessment-store.js
 import { createFirebaseAuthVerifier } from "./auth/firebase-auth.js";
 import { registerContentRoutes } from "./content/content-routes.js";
 import { createPostgresContentStore } from "./content/content-store.js";
+import { registerMasteryRoutes } from "./mastery/mastery-routes.js";
+import { createPostgresMasteryStore } from "./mastery/mastery-store.js";
 import { registerDailyPlanRoutes } from "./plans/daily-plan-routes.js";
 import { createPostgresDailyPlanStore } from "./plans/daily-plan-store.js";
 import { registerStudentRoutes } from "./students/student-routes.js";
@@ -30,6 +32,7 @@ await registerStudentRoutes(app, studentStore, authVerifier);
 await registerDailyPlanRoutes(app, studentStore, createPostgresDailyPlanStore(sql), authVerifier);
 await registerAssessmentRoutes(app, studentStore, createPostgresAssessmentStore(sql), authVerifier);
 await registerContentRoutes(app, createPostgresContentStore(sql), authVerifier);
+await registerMasteryRoutes(app, createPostgresMasteryStore(sql), authVerifier);
 app.addHook("onClose", async () => {
   await sql.end();
 });

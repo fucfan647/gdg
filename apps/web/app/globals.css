@@ -511,6 +511,74 @@ button:disabled {
   margin-top: 26px;
 }
 
+.mastery-overview {
+  display: grid;
+  gap: 14px;
+  margin-top: 22px;
+  padding: 18px;
+  border: 1px solid #dce4ef;
+  border-radius: 14px;
+  background: #f7f9fc;
+}
+
+.mastery-overview p {
+  margin: 0;
+  color: #596a80;
+  font-size: 0.86rem;
+}
+
+.mastery-heading,
+.mastery-list li > div:first-child {
+  display: flex;
+  gap: 14px;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.mastery-heading span,
+.mastery-list span,
+.mastery-list small {
+  color: #68798e;
+  font-size: 0.78rem;
+}
+
+.mastery-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mastery-list li {
+  display: grid;
+  gap: 7px;
+}
+
+.mastery-track {
+  height: 9px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #dfe7f1;
+}
+
+.mastery-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #2b6cb0;
+}
+
+.selection-reason {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: #eef4fb;
+  color: #3f5874;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
 .assessment-summary,
 .assessment-score {
   display: flex;

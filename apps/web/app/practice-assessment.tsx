@@ -5,6 +5,8 @@ import {
   AssessmentNotFoundErrorResponseSchema,
   type AssessmentSubmissionResult,
   AuthenticationErrorResponseSchema,
+  MasteryResponseSchema,
+  type MasteryState,
   type PracticeAssessment as PracticeAssessmentData,
   PracticeAssessmentResponseSchema,
   RateLimitErrorResponseSchema,
@@ -14,7 +16,7 @@ import {
   ValidationErrorResponseSchema,
 } from "@smart-education/contracts";
 import type { User } from "firebase/auth";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
@@ -39,12 +41,48 @@ const gradingStatusLabels = {
   PENDING_REVIEW: "Chờ duyệt",
 } as const;
 
+async function fetchMastery(user: User) {
+  const idToken = await user.getIdToken();
+  const response = await fetch(`${apiUrl}/v1/mastery`, {
+    headers: { authorization: `Bearer ${idToken}` },
+  });
+  const body: unknown = await response.json();
+  if (!response.ok) {
+    throw new Error(`API mastery trả về mã ${response.status}.`);
+  }
+  return MasteryResponseSchema.parse(body).items;
+}
+
 export function PracticeAssessment({ user }: { user: User }) {
   const [assessment, setAssessment] = useState<PracticeAssessmentData | null>(null);
+  const [selectionPolicy, setSelectionPolicy] = useState("");
   const [submissionId, setSubmissionId] = useState("");
   const [result, setResult] = useState<AssessmentSubmissionResult | null>(null);
+  const [mastery, setMastery] = useState<MasteryState[]>([]);
+  const [masteryStatus, setMasteryStatus] = useState<"loading" | "ready" | "error">("loading");
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    let ignoreResult = false;
+    setMasteryStatus("loading");
+    fetchMastery(user)
+      .then((items) => {
+        if (!ignoreResult) {
+          setMastery(items);
+          setMasteryStatus("ready");
+        }
+      })
+      .catch(() => {
+        if (!ignoreResult) {
+          setMasteryStatus("error");
+        }
+      });
+
+    return () => {
+      ignoreResult = true;
+    };
+  }, [user]);
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -89,6 +127,7 @@ export function PracticeAssessment({ user }: { user: User }) {
 
       const practice = PracticeAssessmentResponseSchema.parse(body);
       setAssessment(practice.assessment);
+      setSelectionPolicy(practice.selection_policy);
       setResult(null);
       setSubmissionId(practice.assessment ? crypto.randomUUID() : "");
       setStatus("success");
@@ -99,6 +138,7 @@ export function PracticeAssessment({ user }: { user: User }) {
       );
     } catch (error) {
       setAssessment(null);
+      setSelectionPolicy("");
       setResult(null);
       setSubmissionId("");
       setStatus("error");
@@ -204,6 +244,13 @@ export function PracticeAssessment({ user }: { user: User }) {
 
       const submissionResult = SubmitAssessmentResponseSchema.parse(body);
       setResult(submissionResult.result);
+      setMasteryStatus("loading");
+      fetchMastery(user)
+        .then((items) => {
+          setMastery(items);
+          setMasteryStatus("ready");
+        })
+        .catch(() => setMasteryStatus("error"));
       setStatus("success");
       setMessage(
         submissionResult.replayed
@@ -258,6 +305,43 @@ export function PracticeAssessment({ user }: { user: User }) {
         </button>
       </form>
 
+      <div className="mastery-overview" aria-live="polite">
+        <div className="mastery-heading">
+          <strong>Mastery theo skill</strong>
+          <span>elo-fractional-v1</span>
+        </div>
+        {masteryStatus === "loading" ? <p>Đang tải mastery...</p> : null}
+        {masteryStatus === "error" ? <p>Chưa tải được mastery.</p> : null}
+        {masteryStatus === "ready" && mastery.length === 0 ? (
+          <p>Mastery sẽ xuất hiện sau attempt được chấm tự động đầu tiên.</p>
+        ) : null}
+        {mastery.length > 0 ? (
+          <ul className="mastery-list">
+            {mastery.map((item) => (
+              <li key={item.skill_id}>
+                <div>
+                  <strong>{item.skill_id}</strong>
+                  <span>
+                    {Math.round(item.probability * 100)}% · {item.evidence_count} evidence
+                  </span>
+                </div>
+                <div
+                  className="mastery-track"
+                  role="progressbar"
+                  aria-label={`${item.skill_id} mastery`}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(item.probability * 100)}
+                >
+                  <span style={{ width: `${item.probability * 100}%` }} />
+                </div>
+                <small>Độ bất định {Math.round(item.uncertainty * 100)}%</small>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+
       {message ? (
         <p className={`form-message form-message--${status}`} role="status">
           {message}
@@ -269,6 +353,7 @@ export function PracticeAssessment({ user }: { user: User }) {
           <div className="assessment-summary">
             <strong>{assessment.items.length} câu hỏi</strong>
             <span>{assessment.subject_code}</span>
+            <span>{selectionPolicy}</span>
             <span>{result ? "Đã nộp" : "Đang làm"}</span>
           </div>
 
@@ -282,10 +367,15 @@ export function PracticeAssessment({ user }: { user: User }) {
                     <span>{questionTypeLabels[item.question_type]}</span>
                     <span>Độ khó {item.difficulty}/5</span>
                     <span>{item.estimated_minutes} phút</span>
+                    <span>{item.selection_bucket}</span>
+                    {item.mastery_probability === null ? null : (
+                      <span>Mastery {Math.round(item.mastery_probability * 100)}%</span>
+                    )}
                   </div>
                   {item.parent_context ? <blockquote>{item.parent_context}</blockquote> : null}
                   <h3>{item.stem}</h3>
                   <p className="question-preview">{item.explanation_preview}</p>
+                  <p className="selection-reason">{item.selection_reason}</p>
 
                   {item.question_type === "MCQ_SINGLE" ? (
                     <div className="answer-options">

@@ -49,7 +49,7 @@ const profile = StudentProfileSchema.parse({
 
 const practice = PracticeAssessmentResponseSchema.parse({
   retrieval_status: "OK",
-  selection_policy: "approved-filtered-v1",
+  selection_policy: "mastery-70-20-10-v1",
   assessment: {
     assessment_id: "asm_123e4567-e89b-12d3-a456-426614174000",
     student_id: profile.student_id,
@@ -72,6 +72,8 @@ const practice = PracticeAssessmentResponseSchema.parse({
         statements: [],
         answer_format: "Chọn một đáp án.",
         estimated_minutes: 2,
+        selection_bucket: "TARGET",
+        mastery_probability: 0.42,
         selection_reason: "Câu APPROVED môn Toán, độ khó 3; khớp bộ lọc 1–5.",
         source_citation: "Nguồn nội bộ đã duyệt, câu 1.",
         explanation_preview: "Kiểm tra quy tắc đạo hàm cơ bản.",
@@ -165,7 +167,7 @@ describe("POST /v1/assessments/practice", () => {
   it("returns an explicit empty result when no approved question matches", async () => {
     const emptyResult = PracticeAssessmentResponseSchema.parse({
       retrieval_status: "NO_VERIFIED_QUESTION",
-      selection_policy: "approved-filtered-v1",
+      selection_policy: "mastery-70-20-10-v1",
       assessment: null,
     });
     const app = await buildApp();

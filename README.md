@@ -60,6 +60,8 @@ Google trong Firebase Authentication > Sign-in method.
 - Lấy hàng chờ duyệt: `GET http://localhost:3001/v1/content/review-queue`
 - Phê duyệt hoặc từ chối:
   `POST http://localhost:3001/v1/content/question-revisions/:question_revision_id/review`
+- Xem mastery của tài khoản hiện tại: `GET http://localhost:3001/v1/mastery`
+- Lọc mastery theo môn: `GET http://localhost:3001/v1/mastery?subject_code=MATH`
 
 Hồ sơ onboarding chỉ lưu dữ liệu học tập và Firebase UID, không lưu tên hoặc
 email. Firebase Authentication quản lý danh tính; API xác minh ID token trước khi
@@ -91,6 +93,12 @@ Reviewer nhập canonical JSON qua console sau khi đăng nhập. Chỉ revision
 `APPROVED`, không có conflict mới thành current và sinh `content.approved`.
 Upload PDF/ảnh, MIME/OCR, Document AI, Gemini extraction, semantic duplicate và
 embedding/index chưa nằm trong nhóm này; phạm vi và quyết định chi tiết ở ADR 0007.
+
+Mastery v1 cập nhật deterministic theo `elo-fractional-v1` từ các attempt đã chấm
+tự động. Replay cùng `submission_id` không tạo thêm evidence. Assessment dùng
+policy `mastery-70-20-10-v1`: target skill yếu, review skill đã vững, explore skill
+chưa biết và công khai `BACKFILL` khi kho không đủ quota. Đây là adaptive metadata
+retrieval trên câu `APPROVED`; semantic/vector RAG và IRT chưa được triển khai.
 
 ## Kiểm tra chất lượng
 

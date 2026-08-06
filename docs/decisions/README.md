@@ -20,6 +20,7 @@ trong code không đồng nghĩa với việc lựa chọn đó đã được du
 | [0005](0005-deterministic-daily-planner.md) | Planner hằng ngày deterministic | Accepted |
 | [0006](0006-canonical-question-assessment.md) | Canonical question model và Assessment rule-first | Accepted |
 | [0007](0007-manual-content-review.md) | Ingestion thủ công và quality gate phát hành nội dung | Accepted |
+| [0008](0008-mastery-adaptive-retrieval.md) | Fractional Elo mastery và adaptive retrieval 70/20/10 | Accepted |
 
 Các thay đổi tiếp theo phải tuân theo ADR ở trạng thái `Accepted`. Khi một quyết
 định cần thay đổi, tạo ADR thay thế thay vì sửa lại lịch sử quyết định.

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const AssessmentSubjectCodeSchema = z.enum(["MATH", "PHYSICS", "CHEMISTRY"]);
+export type AssessmentSubjectCode = z.infer<typeof AssessmentSubjectCodeSchema>;
 
 export const QuestionTypeSchema = z.enum([
   "MCQ_SINGLE",
@@ -8,6 +9,11 @@ export const QuestionTypeSchema = z.enum([
   "SHORT_ANSWER",
   "ESSAY",
   "READING_COMPREHENSION",
+]);
+
+export const AssessmentSelectionPolicySchema = z.enum([
+  "approved-filtered-v1",
+  "mastery-70-20-10-v1",
 ]);
 
 const AssessmentItemIdSchema = z.string().regex(/^itm_[0-9a-f-]{36}$/);
@@ -38,6 +44,8 @@ export const AssessmentQuestionSchema = z
     statements: z.array(z.string().trim().min(1).max(1_000)).max(6),
     answer_format: z.string().trim().min(1).max(160),
     estimated_minutes: z.number().int().min(1).max(120),
+    selection_bucket: z.enum(["TARGET", "REVIEW", "EXPLORE", "BACKFILL"]),
+    mastery_probability: z.number().min(0.05).max(0.98).nullable(),
     selection_reason: z.string().trim().min(1).max(240),
     source_citation: z.string().trim().min(1).max(500),
     explanation_preview: z.string().trim().min(1).max(240),
@@ -118,7 +126,7 @@ export const PracticeAssessmentSchema = z
 export const PracticeAssessmentResponseSchema = z
   .object({
     retrieval_status: z.enum(["OK", "NO_VERIFIED_QUESTION"]),
-    selection_policy: z.literal("approved-filtered-v1"),
+    selection_policy: AssessmentSelectionPolicySchema,
     assessment: PracticeAssessmentSchema.nullable(),
   })
   .strict()

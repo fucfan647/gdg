@@ -5,6 +5,8 @@ export {
   AssessmentNotFoundErrorResponseSchema,
   type AssessmentQuestion,
   AssessmentQuestionSchema,
+  AssessmentSelectionPolicySchema,
+  type AssessmentSubjectCode,
   AssessmentSubjectCodeSchema,
   type AssessmentSubmissionResult,
   AssessmentSubmissionResultSchema,
@@ -57,6 +59,13 @@ export {
   PlanMethodSchema,
 } from "./daily-plan.js";
 export { type HealthResponse, HealthResponseSchema } from "./health.js";
+export {
+  GetMasteryQuerySchema,
+  MasteryModelVersionSchema,
+  MasteryResponseSchema,
+  type MasteryState,
+  MasteryStateSchema,
+} from "./mastery.js";
 export {
   AuthenticationErrorResponseSchema,
   AvailabilityWindowSchema,

@@ -24,6 +24,8 @@ const question = {
   statements: [],
   answer_format: "Chọn một đáp án.",
   estimated_minutes: 2,
+  selection_bucket: "TARGET",
+  mastery_probability: 0.42,
   selection_reason: "Khớp bộ lọc Toán và độ khó 1–5.",
   source_citation: "Nguồn nội bộ đã duyệt, câu 1.",
   explanation_preview: "Kiểm tra quy tắc đạo hàm cơ bản.",
@@ -69,14 +71,14 @@ describe("assessment contracts", () => {
     expect(
       PracticeAssessmentResponseSchema.safeParse({
         retrieval_status: "NO_VERIFIED_QUESTION",
-        selection_policy: "approved-filtered-v1",
+        selection_policy: "mastery-70-20-10-v1",
         assessment: null,
       }).success,
     ).toBe(true);
     expect(
       PracticeAssessmentResponseSchema.safeParse({
         retrieval_status: "OK",
-        selection_policy: "approved-filtered-v1",
+        selection_policy: "mastery-70-20-10-v1",
         assessment: null,
       }).success,
     ).toBe(false);
