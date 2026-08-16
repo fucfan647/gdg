@@ -1,0 +1,6 @@
+{
+  "name": "Smart Education Agent",
+  "description": "Nền tảng gia sư & quản lý học tập cá nhân hóa thông minh hỗ trợ ôn thi THPT và rèn luyện thói quen học tập.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
