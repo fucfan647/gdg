@@ -8,14 +8,16 @@ import {
   ArrowRight,
   Sparkles,
   Check,
-  Target,
   Clock,
   ChevronDown,
   AlertCircle,
-  Loader2
+  Loader2,
+  Sun,
+  Sunrise,
+  Moon
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { AVAILABLE_SUBJECTS, GRADE_OPTIONS, EXAM_GROUPS } from '../../data/constants';
+import { AVAILABLE_SUBJECTS, GRADE_OPTIONS } from '../../data/constants';
 import { UserProfile, LearningGoal, GradeLevel } from '../../types';
 import { useAuth } from '../../contexts/AuthContext';
 import { useProfile } from '../../hooks/useProfile';
@@ -44,10 +46,8 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
   const [fullName, setFullName] = useState(initialName);
   const [gradeLevel, setGradeLevel] = useState<GradeLevel>('lop_12');
   const [primaryGoal, setPrimaryGoal] = useState<LearningGoal>('university_exam');
-  const [selectedExamGroup, setSelectedExamGroup] = useState('A00');
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>(['math', 'physics', 'chemistry']);
   const [studyTimePreference, setStudyTimePreference] = useState<'morning' | 'afternoon' | 'evening'>('morning');
-  const [dailyFocusTarget, setDailyFocusTarget] = useState<number>(90);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -66,10 +66,9 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
       fullName: fullName.trim() || 'Học viên',
       gradeLevel,
       primaryGoal,
-      targetExamGroup: primaryGoal === 'university_exam' ? selectedExamGroup : undefined,
       selectedSubjects,
       studyTimePreference,
-      dailyFocusTargetMinutes: dailyFocusTarget,
+      dailyFocusTargetMinutes: 90,
       isOnboarded: true,
     };
 
@@ -88,10 +87,9 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
         avatarUrl: user?.user_metadata?.avatar_url,
         gradeLevel,
         primaryGoal,
-        targetExamGroup: profileData.targetExamGroup,
         selectedSubjects,
         studyTimePreference,
-        dailyFocusTargetMinutes: dailyFocusTarget,
+        dailyFocusTargetMinutes: 90,
         isOnboarded: true,
       };
 
@@ -143,7 +141,6 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
               step === 2 ? 'w-8 bg-[#004d40]' : 'w-2 bg-slate-200'
             }`}
           />
-          <div className="h-1.5 w-2 rounded-full bg-slate-200" />
         </div>
 
         {/* Main Content Card */}
@@ -170,7 +167,7 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
                   </div>
                   <button
                     onClick={() => setSaveError(null)}
-                    className="text-red-400 hover:text-red-600 text-xs font-bold shrink-0"
+                    className="text-red-400 hover:text-red-600 text-xs font-bold shrink-0 cursor-pointer"
                   >
                     ✕
                   </button>
@@ -323,7 +320,7 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
                     <h2>Môn học quan tâm</h2>
                   </div>
                   <p className="text-xs text-slate-500 mb-4 pl-8">
-                    Chọn các môn học bạn muốn tập trung (có thể chọn nhiều).
+                    Chọn các môn học bạn muốn tập trung ôn luyện (có thể chọn nhiều).
                   </p>
 
                   <div className="flex flex-wrap gap-2.5">
@@ -335,13 +332,13 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
                           type="button"
                           id={`subject-toggle-${subject.id}`}
                           onClick={() => toggleSubject(subject.id)}
-                          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-all duration-200 cursor-pointer ${
+                          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-all duration-200 cursor-pointer ${
                             isSelected
                               ? 'bg-[#004d40] text-white border-[#004d40] shadow-xs'
                               : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
                           }`}
                         >
-                          <span className="text-sm">{subject.icon}</span>
+                          <span className="text-base">{subject.icon}</span>
                           <span>{subject.name}</span>
                           {isSelected && <Check className="w-3.5 h-3.5 ml-0.5 text-emerald-200 stroke-[2.5]" />}
                         </button>
@@ -351,102 +348,82 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
                 </div>
               </motion.div>
             ) : (
-              /* Step 2: Lộ trình & Nhịp sinh học bổ sung */
+              /* Step 2: Khung giờ học tối ưu */
               <motion.div
                 key="step2"
                 initial={{ opacity: 0, x: 10 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -10 }}
-                className="space-y-8"
+                className="space-y-6"
               >
-                {/* Exam Group Selection (if university exam) */}
-                {primaryGoal === 'university_exam' && (
-                  <div>
-                    <div className="flex items-center gap-2 text-slate-800 font-bold text-base mb-1">
-                      <div className="w-6 h-6 rounded-md bg-emerald-50 text-[#004d40] flex items-center justify-center">
-                        <Target className="w-4 h-4" />
-                      </div>
-                      <h2>Khối thi xét tuyển Đại học</h2>
-                    </div>
-                    <p className="text-xs text-slate-500 mb-4 pl-8">
-                      Chọn tổ hợp môn xét tuyển để Agent ưu tiên ngân hàng đề thi phù hợp.
-                    </p>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                      {EXAM_GROUPS.map((group) => (
-                        <button
-                          key={group.code}
-                          type="button"
-                          onClick={() => setSelectedExamGroup(group.code)}
-                          className={`p-3.5 rounded-xl border text-left transition-all ${
-                            selectedExamGroup === group.code
-                              ? 'border-[#004d40] bg-emerald-50/50 ring-1 ring-[#004d40]'
-                              : 'border-slate-200 bg-white hover:border-slate-300'
-                          }`}
-                        >
-                          <div className="font-bold text-slate-800 text-sm">Khối {group.code}</div>
-                          <div className="text-xs text-slate-500 mt-0.5">{group.subjects}</div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Target Daily Study Time */}
                 <div>
                   <div className="flex items-center gap-2 text-slate-800 font-bold text-base mb-1">
                     <div className="w-6 h-6 rounded-md bg-emerald-50 text-[#004d40] flex items-center justify-center">
                       <Clock className="w-4 h-4" />
                     </div>
-                    <h2>Khung giờ tập trung hiệu quả nhất trong ngày</h2>
+                    <h2>Khung giờ tập trung học tập hiệu quả nhất</h2>
                   </div>
-                  <p className="text-xs text-slate-500 mb-4 pl-8">
-                    Agent sẽ xếp các môn cần tư duy logic vào khung giờ này.
+                  <p className="text-xs text-slate-500 mb-5 pl-8">
+                    AI Agent sẽ ưu tiên gợi ý các ca học và chuyên đề cần tư duy sâu vào khung giờ này.
                   </p>
 
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     {[
-                      { id: 'morning', label: 'Buổi sáng', time: '08:00 - 11:30', icon: '🌅' },
-                      { id: 'afternoon', label: 'Buổi chiều', time: '14:00 - 17:30', icon: '☀️' },
-                      { id: 'evening', label: 'Buổi tối', time: '19:30 - 22:30', icon: '🌙' },
-                    ].map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => setStudyTimePreference(item.id as 'morning' | 'afternoon' | 'evening')}
-                        className={`p-3.5 rounded-xl border text-center transition-all ${
-                          studyTimePreference === item.id
-                            ? 'border-[#004d40] bg-emerald-50/50 ring-1 ring-[#004d40]'
-                            : 'border-slate-200 bg-white hover:border-slate-300'
-                        }`}
-                      >
-                        <div className="text-xl mb-1">{item.icon}</div>
-                        <div className="font-bold text-slate-800 text-xs sm:text-sm">{item.label}</div>
-                        <div className="text-[11px] text-slate-500 mt-0.5">{item.time}</div>
-                      </button>
-                    ))}
+                      {
+                        id: 'morning',
+                        label: 'Buổi sáng',
+                        time: '08:00 - 11:30',
+                        desc: 'Tỉnh táo & tiếp thu nhanh',
+                        icon: '🌅',
+                      },
+                      {
+                        id: 'afternoon',
+                        label: 'Buổi chiều',
+                        time: '14:00 - 17:30',
+                        desc: 'Rèn luyện đề & bài tập',
+                        icon: '☀️',
+                      },
+                      {
+                        id: 'evening',
+                        label: 'Buổi tối',
+                        time: '19:30 - 22:30',
+                        desc: 'Yên tĩnh & đào sâu tư duy',
+                        icon: '🌙',
+                      },
+                    ].map((item) => {
+                      const isSelected = studyTimePreference === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setStudyTimePreference(item.id as 'morning' | 'afternoon' | 'evening')}
+                          className={`p-5 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center justify-between ${
+                            isSelected
+                              ? 'border-[#004d40] bg-emerald-50/60 ring-2 ring-[#004d40]/20 shadow-xs'
+                              : 'border-slate-200 bg-white hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="text-3xl mb-2">{item.icon}</div>
+                          <div className="font-bold text-slate-800 text-sm">{item.label}</div>
+                          <div className="text-xs font-semibold text-[#004d40] mt-0.5">{item.time}</div>
+                          <div className="text-[11px] text-slate-500 mt-2">{item.desc}</div>
+                          {isSelected && (
+                            <div className="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-100/80 px-2.5 py-0.5 rounded-full">
+                              <Check className="w-3 h-3 stroke-[3]" />
+                              <span>Đã chọn</span>
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
-                {/* Focus Time Target */}
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                    Mục tiêu thời gian học tập trung mỗi ngày
-                  </label>
-                  <div className="flex items-center gap-4">
-                    <input
-                      type="range"
-                      min={30}
-                      max={180}
-                      step={15}
-                      value={dailyFocusTarget}
-                      onChange={(e) => setDailyFocusTarget(Number(e.target.value))}
-                      className="w-full accent-[#004d40] cursor-pointer"
-                    />
-                    <div className="w-24 px-3 py-1.5 bg-emerald-50 border border-emerald-200 rounded-lg text-center font-bold text-sm text-[#004d40]">
-                      {dailyFocusTarget} phút
-                    </div>
-                  </div>
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-start gap-2.5">
+                  <Sparkles className="w-4 h-4 text-[#004d40] shrink-0 mt-0.5" />
+                  <p>
+                    Bạn đã chọn <b>{selectedSubjects.length} môn học</b> với mục tiêu <b>{primaryGoal === 'university_exam' ? 'Ôn thi Đại học' : 'Cải thiện điểm số'}</b>. Hãy bấm <b>Bắt đầu ngay</b> để vào Bảng điều khiển học tập!
+                  </p>
                 </div>
               </motion.div>
             )}
@@ -459,7 +436,7 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
               id="onboarding-skip-button"
               onClick={onSkip || handleFinish}
               disabled={isSaving}
-              className="text-xs sm:text-sm font-semibold text-slate-400 hover:text-slate-600 px-3 py-2 transition disabled:opacity-50"
+              className="text-xs sm:text-sm font-semibold text-slate-400 hover:text-slate-600 px-3 py-2 transition disabled:opacity-50 cursor-pointer"
             >
               Bỏ qua
             </button>
@@ -470,7 +447,7 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
                   type="button"
                   onClick={() => setStep(1)}
                   disabled={isSaving}
-                  className="text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-800 px-3.5 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 transition disabled:opacity-50"
+                  className="text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-800 px-3.5 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 transition disabled:opacity-50 cursor-pointer"
                 >
                   Quay lại
                 </button>
@@ -481,7 +458,7 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
                   type="button"
                   id="onboarding-next-button"
                   onClick={() => setStep(2)}
-                  className="py-2.5 px-6 rounded-xl bg-[#004d40] hover:bg-[#00382e] text-white text-xs sm:text-sm font-semibold transition flex items-center gap-2 shadow-sm hover:shadow active:scale-[0.99]"
+                  className="py-2.5 px-6 rounded-xl bg-[#004d40] hover:bg-[#00382e] text-white text-xs sm:text-sm font-semibold transition flex items-center gap-2 shadow-sm hover:shadow active:scale-[0.99] cursor-pointer"
                 >
                   <span>Tiếp tục</span>
                   <ArrowRight className="w-4 h-4" />
@@ -492,7 +469,7 @@ export const OnboardingForm: React.FC<OnboardingFormProps> = ({
                   id="onboarding-submit-button"
                   onClick={handleFinish}
                   disabled={isSaving}
-                  className="py-2.5 px-6 rounded-xl bg-[#004d40] hover:bg-[#00382e] text-white text-xs sm:text-sm font-semibold transition flex items-center gap-2 shadow-sm hover:shadow active:scale-[0.99] disabled:opacity-60"
+                  className="py-2.5 px-6 rounded-xl bg-[#004d40] hover:bg-[#00382e] text-white text-xs sm:text-sm font-semibold transition flex items-center gap-2 shadow-sm hover:shadow active:scale-[0.99] disabled:opacity-60 cursor-pointer"
                 >
                   {isSaving ? (
                     <>

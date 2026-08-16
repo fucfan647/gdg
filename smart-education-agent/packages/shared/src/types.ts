@@ -23,3 +23,22 @@ export interface UserProfile {
   studyTimePreference?: 'morning' | 'afternoon' | 'evening' | 'flexible';
   dailyFocusTargetMinutes: number;
 }
+
+export interface DailyCheckin {
+  id?: string;
+  userId: string;
+  checkinDate: string; // YYYY-MM-DD
+  moodScore: number;
+  energyScore: number;
+  stressLevel: number;
+  note?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CheckinInput {
+  moodScore: number;
+  energyScore: number;
+  stressLevel: number;
+  note?: string;
+}

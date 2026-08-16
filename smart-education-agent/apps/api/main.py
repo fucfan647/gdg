@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
 from app.api.v1.profile import router as profile_router
+from app.api.v1.checkin import router as checkin_router
 
 app = FastAPI(
     title="Smart Education Agent API",
@@ -25,6 +26,7 @@ app.add_middleware(
 
 # Mount API routers
 app.include_router(profile_router)
+app.include_router(checkin_router)
 
 
 @app.get("/api/v1/health")
